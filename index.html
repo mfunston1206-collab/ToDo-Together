@@ -337,9 +337,9 @@ const score=t=>(t.pri||2)*10+LW[listOf(t.list).lp||2]+urgency(t);
 function cmp(a,b){
  if(S.sort==='newest')return(b.created||0)-(a.created||0);
  if(S.sort==='pri'){const d=(b.pri||2)-(a.pri||2);if(d)return d}
- if(S.sort==='due'){const x=(a.due||'9999')+(a.time||''),y=(b.due||'9999')+(b.time||'');if(x!==y)return x<y?-1:1}
+ if(S.sort==='due'){const x=(a.due||'9999')+(a.time||'99:99'),y=(b.due||'9999')+(b.time||'99:99');if(x!==y)return x<y?-1:1}
  const d=score(b)-score(a);if(d)return d;
- const x=(a.due||'9999')+(a.time||''),y=(b.due||'9999')+(b.time||'');if(x!==y)return x<y?-1:1;return(a.created||0)-(b.created||0)}
+ const x=(a.due||'9999')+(a.time||'99:99'),y=(b.due||'9999')+(b.time||'99:99');if(x!==y)return x<y?-1:1;return(a.created||0)-(b.created||0)}
 function fmtDue(t){const d=diff(t.due,today());let l;
  if(d===0)l='Today';else if(d===1)l='Tomorrow';else if(d===-1)l='Yesterday';else if(d<-1)l=(-d)+'d overdue';
  else l=pd(t.due).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
@@ -355,14 +355,15 @@ function toggle(t){const prev=clean(t);
   const nx=t.rep==='daily'?addDays(base,1):t.rep==='weekly'?addDays(base,7):addMonths(base,1);
   saveTask(Object.assign({},t,{due:nx,doneAt:Date.now(),doneBy:S.me,sub:(t.sub||[]).map(s=>({t:s.t,d:false}))}));buzz();flash('Done ✓ next on '+pd(nx).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}),()=>saveTask(prev));return}
  saveTask(Object.assign({},t,{done:!t.done,doneAt:!t.done?Date.now():0,doneBy:!t.done?S.me:''}));buzz();flash(t.done?'Marked not done':'Done ✓',()=>saveTask(prev))}
-function parseQuick(s){let pri=2,due='',title=s.trim();
+function parseQuick(s){let pri=2,due='',time='',title=s.trim();
  for(let i=0;i<2;i++){
+  const dm=title.match(/(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?\s*$/);if(dm){due=dm[1];if(dm[2])time=dm[2].padStart(5,'0');title=title.slice(0,dm.index).replace(/[\s,;:|–-]+$/,'').trim()}
   if(/!+\s*$/.test(title)){pri=3;title=title.replace(/!+\s*$/,'').trim()}
   const m=title.match(/\b(today|tomorrow)\s*$/i);if(m){due=m[1].toLowerCase()==='today'?today():addDays(today(),1);title=title.slice(0,m.index).trim()}}
- return{title:title||s.trim(),pri,due}}
+ return{title:title||s.trim(),pri,due,time}}
 function quickAdd(txt){const p=parseQuick(txt);if(!p.title)return;const qf=S.qf||{};if(qf.hi)p.pri=3;if(qf.due&&!p.due)p.due=qf.due==='today'?today():addDays(today(),1);S.qf={hi:false,due:''};
  const lid=S.list!=='all'?S.list:'together';
- saveTask({id:uid(),t:'task',title:p.title,notes:'',list:lid,pri:p.pri,due:p.due,time:'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now(),by:S.me})}
+ saveTask({id:uid(),t:'task',title:p.title,notes:'',list:lid,pri:p.pri,due:p.due,time:p.time||'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now(),by:S.me})}
 
 /* ---------- shared UI pieces ---------- */
 function card(t,showList){
@@ -560,12 +561,12 @@ function openLists(focusNew){
  if(focusNew)setTimeout(()=>{try{nm.scrollIntoView({block:'center'});nm.focus()}catch(e){}},80)}
 
 function openBulk(){
- const ta=el('textarea',{placeholder:'One task per line.\nEnd a line with ! for high priority, or with today or tomorrow for a date.',style:'min-height:200px'});
+ const ta=el('textarea',{placeholder:'One task per line.\nEnd a line with ! for high priority. Add a date at the end like 2027-01-09 or 2027-01-09 15:30, or use today or tomorrow.',style:'min-height:200px'});
  const sel=el('select',{'aria-label':'List'});
  [['Shared','shared'],['Private','priv']].forEach(g=>{const ls=LISTS.filter(l=>l.scope===g[1]&&!l.hidden);if(ls.length)sel.append(el('optgroup',{label:g[0]},ls.map(l=>el('option',{value:l.id,selected:l.id===(S.list!=='all'?S.list:'together')},l.icon+' '+l.name))))});
  const go=()=>{const lines=ta.value.split('\n').map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)]|\[[ xX]?\])\s+/,'').trim()).filter(Boolean);if(!lines.length){ta.focus();return}
   const list=sel.value;closeSheet();
-  lines.forEach((ln,i)=>{const p=parseQuick(ln);saveTask({id:uid(),t:'task',title:p.title,notes:'',list:list,pri:p.pri,due:p.due,time:'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now()+i,by:S.me})});
+  lines.forEach((ln,i)=>{const p=parseQuick(ln);saveTask({id:uid(),t:'task',title:p.title,notes:'',list:list,pri:p.pri,due:p.due,time:p.time||'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now()+i,by:S.me})});
   flash(lines.length+(lines.length===1?' task added':' tasks added'))};
  openSheet(el('div',null,el('h2',{text:'Paste a list'}),fld('Add to list',sel),fld('Tasks (one per line)',ta),
   el('div',{class:'btns sticky'},el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:go},'Add all'))));
