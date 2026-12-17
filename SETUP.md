@@ -22,6 +22,22 @@ It opens full screen with its own icon.
 Shared lists (Together, Wedding, Groceries and any you add as shared) then sync every few seconds.
 Private lists (School, Business) never leave the phone they were made on.
 
+Using it on a computer
+- Open the same web address on your PC. The screen widens automatically: lists on the left, tasks in the middle, calendar on the right.
+- Shortcuts: N new task, A quick add, / search, 1 to 4 switch tabs.
+- Use "Paste list" to add many tasks at once, one per line (end with ! for high priority, or today / tomorrow for a date).
+
+Setting up the phone from the PC
+1. On the PC, enter your Supabase details once (gear > Settings). Tap Generate for the household code, and also for the Personal code if you want your private lists (School, Business) to follow you between your own devices.
+2. Gear > "Set up another device". Send yourself the first link, and your wife the second. Opening a link (or scanning the QR code) fills in the sync details, so nothing has to be typed on the phone.
+3. Links contain your sync key. Send them privately.
+Private lists only sync when a Personal code is set. Your wife's link never includes your personal code.
+
+Notifications
+- Tap the bell to see what your partner added or completed, and to turn on phone notifications.
+- On iPhone, notifications only work after the app is added to the Home Screen (iOS 16.4 or newer).
+- They arrive while the app is open or recently used. A fully closed app needs a push server, which is not included.
+
 Notes
 - The anon key and household code decide who can see shared lists: do not post them publicly.
 - Use gear > Download backup now and then. Private lists exist only on one phone.

@@ -32,12 +32,14 @@ header h1{margin:0;font-size:22px;letter-spacing:-.3px}
 .ibtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
 #banner{max-width:720px;margin:0 auto 6px;padding:8px 14px;font-size:13px;color:var(--md)}
 main{max-width:720px;margin:0 auto;padding:0 16px}
+.ibtn{position:relative}.bdg{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--hi);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 4px}
+.act{padding:10px 0;border-bottom:1px solid var(--line)}.act small{display:block;color:var(--mute)}.act.new{font-weight:600}
 .help pre{white-space:pre-wrap;font-size:11px;background:var(--bg);padding:8px;border-radius:8px;color:var(--ink)}
 .help details{margin:8px 0}.help summary{cursor:pointer;color:var(--acc)}
 </style>
 <header>
   <div class="brand"><h1>Together</h1><span id="sync" class="pill">Connecting…</span></div>
-  <div style="display:flex;gap:8px"><button class="ibtn" id="infoBtn" aria-label="Help">ⓘ</button><button class="ibtn" id="setBtn" aria-label="Settings and sync">⚙</button></div>
+  <div style="display:flex;gap:8px;align-items:center"><button class="btn newbtn" id="newBtn">+ New task</button><button class="ibtn" id="bellBtn" aria-label="Activity and notifications">🔔<span class="bdg" id="bdg" hidden></span></button><button class="ibtn" id="infoBtn" aria-label="Help">ⓘ</button><button class="ibtn" id="setBtn" aria-label="Settings and sync">⚙</button></div>
 </header>
 <div id="banner" hidden></div>
 <main id="view"></main>
@@ -143,6 +145,49 @@ nav button.on{color:var(--acc);font-weight:600}
 .pg{height:8px;background:var(--bg);border-radius:99px;overflow:hidden;margin-top:6px}.pg i{display:block;height:100%;background:var(--ok)}
 </style>
 
+<style>
+html{-webkit-text-size-adjust:100%}
+body{font-size:16px;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,input,select,textarea,label{touch-action:manipulation}
+input,select,textarea{font-size:16px!important}
+.ibtn{width:44px;height:44px}
+.chip{padding:10px 14px}
+.chk{width:30px;height:30px;position:relative}.chk::after{content:'';position:absolute;inset:-10px}
+.task{padding:14px 12px}.task .ttl{font-size:16px}
+.tag{font-size:12.5px;padding:3px 9px}
+.mini{padding:9px 13px;font-size:13px}
+.seg button{padding:13px 4px}
+.btn{padding:14px 16px}
+nav button{padding:8px 0;font-size:12px}nav button span{font-size:22px}
+.panel{max-height:92vh;max-height:92dvh;overscroll-behavior:contain;padding-bottom:0;-webkit-overflow-scrolling:touch}
+.panel>div>.btns:last-child{margin-bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.btns.sticky{position:sticky;bottom:0;background:var(--card);padding-top:12px;border-top:1px solid var(--line)}
+#toast{display:flex;align-items:center;gap:6px}
+#toast button{background:none;border:0;color:#9db8ff;font-weight:700;padding:4px 8px;margin-left:6px}
+.qchips{display:flex;gap:8px;margin:-2px 0 10px;overflow-x:auto;scrollbar-width:none}.qchips .chip{padding:8px 12px;font-size:14px}
+.tools{margin-bottom:10px}
+</style>
+<style>
+.newbtn{display:none;padding:10px 14px}
+.cols{display:block}
+@media(min-width:960px){
+ body{padding-left:210px;padding-bottom:24px}
+ header{max-width:1180px;padding-left:24px;padding-right:24px}
+ main{max-width:1180px;padding:0 24px}
+ nav{top:0;bottom:auto;right:auto;width:210px;height:100vh;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:28px 12px 12px;justify-content:flex-start}
+ nav .in{flex-direction:column;max-width:none;gap:4px}
+ nav button{flex:none;flex-direction:row;gap:12px;font-size:15px;padding:12px 14px;border-radius:12px;justify-content:flex-start;text-align:left}
+ nav button.on{background:var(--acc2)}
+ nav button:hover{background:var(--acc2)}
+ .newbtn{display:inline-block}
+ #fab{display:none}
+ .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px;align-items:start}
+ .side{position:sticky;top:76px;max-height:calc(100vh - 90px);overflow:auto}
+ .task:hover{border-color:var(--acc)}
+ #toast{bottom:28px}
+ .panel{border-radius:20px}
+}
+</style>
 <script>
 (function(){
 'use strict';
@@ -170,52 +215,95 @@ function el(t,p,...k){const e=document.createElement(t);if(p)for(const a in p){c
  k.flat(9).forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)))});return e}
 
 const S={tab:'tasks',list:'all',filter:'open',mine:false,q:'',qa:'',sort:'smart',month:ymd(new Date()).slice(0,8)+'01',sel:today(),
- shared:[],priv:[],me:'',dirty:new Set(),cfg:{url:'',key:'',space:'',name:''},sync:'off',syncErr:'',storeOk:true};
+ shared:[],priv:[],me:'',dirty:new Set(),cfg:{url:'',key:'',space:'',pspace:'',name:'',notify:false,since:0},activity:[],unread:0,sync:'off',syncErr:'',storeOk:true};
 let LISTS=[];
 const LS='together-standalone-v1';
-function save(){try{localStorage.setItem(LS,JSON.stringify({shared:S.shared,priv:S.priv,dirty:[...S.dirty],cfg:S.cfg,me:S.me}));return true}catch(e){S.storeOk=false;return false}}
-function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shared=d.shared||[];S.priv=d.priv||[];S.dirty=new Set(d.dirty||[]);S.cfg=Object.assign(S.cfg,d.cfg||{});S.me=d.me||''}}catch(e){}
- if(!S.me)S.me='u'+uid();try{localStorage.setItem(LS+'-probe','1');localStorage.removeItem(LS+'-probe')}catch(e){S.storeOk=false}save()}
+function save(){try{localStorage.setItem(LS,JSON.stringify({shared:S.shared,priv:S.priv,dirty:[...S.dirty],cfg:S.cfg,me:S.me,activity:S.activity,unread:S.unread}));return true}catch(e){S.storeOk=false;return false}}
+function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shared=d.shared||[];S.priv=d.priv||[];S.dirty=new Set(d.dirty||[]);S.cfg=Object.assign(S.cfg,d.cfg||{});S.me=d.me||'';S.activity=d.activity||[];S.unread=d.unread||0}}catch(e){}
+ if(!S.me)S.me='u'+uid();if(S.cfg.url&&S.cfg.key&&S.cfg.space&&!S.cfg.since)S.cfg.since=Date.now();try{localStorage.setItem(LS+'-probe','1');localStorage.removeItem(LS+'-probe')}catch(e){S.storeOk=false}save()}
 let toastT=0;
-function flash(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},2600)}
+function flash(m,undo){const t=$('#toast');t.textContent=m;if(undo)t.append(el('button',{onclick:()=>{t.hidden=true;undo()}},'Undo'));t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},undo?5000:2600)}
 
 /* ---------- data ---------- */
 function put(scope,obj){
- if(scope==='shared'){obj.u=Date.now();delete obj.x;S.dirty.add(obj.id)}
+ obj.u=Date.now();delete obj.x;S.dirty.add(obj.id);
  const arr=scope==='shared'?S.shared:S.priv;const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);
- save();if(scope==='shared')scheduleSync();render()}
+ save();if(scope==='shared'||S.cfg.pspace)scheduleSync();render()}
 function removeDoc(scope,id){
- if(scope==='shared'){const i=S.shared.findIndex(x=>x.id===id);const o={id:id,t:'del',x:true,u:Date.now()};if(i>=0)S.shared[i]=o;else S.shared.push(o);S.dirty.add(id);scheduleSync()}
- else S.priv=S.priv.filter(x=>x.id!==id);
- save()}
+ const arr=scope==='shared'?S.shared:S.priv;const i=arr.findIndex(x=>x.id===id);const o={id:id,t:'del',x:true,u:Date.now()};
+ if(i>=0)arr[i]=o;else arr.push(o);S.dirty.add(id);if(scope==='shared'||S.cfg.pspace)scheduleSync();save()}
 function memberIds(){const s=new Set();S.shared.forEach(x=>{if(x.t==='member')s.add(x.id.slice(2));else if(x.t==='task'&&x.by)s.add(x.by)});s.delete(S.me);return[...s]}
 function nameOf(id){if(!id)return'Anyone';if(id===S.me)return'Me';const m=S.shared.find(x=>x.id==='m_'+id&&x.t==='member');return(m&&m.name)||'Partner'}
 
 /* ---------- optional sync of SHARED lists through your own Supabase project ---------- */
 let syncT=0,syncing=false;
-const syncOn=()=>!!(S.cfg.url&&S.cfg.key&&S.cfg.space);
+const syncOn=()=>!!(S.cfg.url&&S.cfg.key&&(S.cfg.space||S.cfg.pspace));
+function baseUrl(){let u=S.cfg.url.replace(/\s+/g,'');const m=u.match(/project\/([a-z0-9]{15,25})/i);if(m)return 'https://'+m[1]+'.supabase.co';
+ try{return new URL(/^https?:/i.test(u)?u:'https://'+u).origin}catch(e){return u.replace(/\/+$/,'')}}
+async function why(r,label){let m='';try{const j=await r.json();m=j.message||j.msg||j.error_description||j.hint||''}catch(e){}
+ const hint=(r.status===401||r.status===403)?' Check the Project URL and the key in Settings (use the publishable or anon key, never the secret key).':r.status===404?' Run setup.sql in Supabase first (the table is missing).':'';
+ return label+' failed ('+r.status+')'+(m?': '+String(m).slice(0,80):'')+'.'+hint}
 function scheduleSync(){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(sync,900)}
+async function syncOne(key,space,base,H,evs){
+ const sent={},rows=[];let ch=false;
+ S.dirty.forEach(id=>{const x=S[key].find(y=>y.id===id);if(!x)return;const d=Object.assign({},x);delete d.id;delete d.u;delete d.x;sent[id]=x.u;
+  rows.push({space:space,id:id,data:d,updated_at:x.u||Date.now(),deleted:!!x.x})});
+ if(rows.length){const r=await fetch(base+'?on_conflict=space,id',{method:'POST',headers:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},H),body:JSON.stringify(rows)});
+  if(!r.ok)throw new Error(await why(r,'Upload'));
+  Object.keys(sent).forEach(id=>{const x=S[key].find(y=>y.id===id);if(!x||x.u===sent[id])S.dirty.delete(id)})}
+ const r=await fetch(base+'?space=eq.'+encodeURIComponent(space)+'&select=id,data,updated_at,deleted&limit=5000',{headers:H});
+ if(!r.ok)throw new Error(await why(r,'Download'));
+ const got=await r.json();
+ got.forEach(w=>{const arr=S[key],i=arr.findIndex(x=>x.id===w.id),loc=i>=0?arr[i]:null,wu=Number(w.updated_at);
+  if(!loc||wu>(loc.u||0)){const d=w.data||{};
+   if(key==='shared'&&!w.deleted&&d.t==='task'&&wu>(S.cfg.since||0)){
+    if(!loc&&d.by&&d.by!==S.me){evs.push({k:'add',id:w.id,title:d.title,who:d.by,at:wu});if(d.done&&d.doneBy&&d.doneBy!==S.me)evs.push({k:'done',id:w.id,title:d.title,who:d.doneBy,at:wu})}
+    else if(loc&&loc.t==='task'&&d.doneBy&&d.doneBy!==S.me&&(d.doneAt||0)>(loc.doneAt||0))evs.push({k:'done',id:w.id,title:d.title,who:d.doneBy,at:wu})}
+   const o=Object.assign({},w.data,{id:w.id,u:wu});if(w.deleted){o.t='del';o.x=true}if(i>=0)arr[i]=o;else arr.push(o);ch=true}
+  else if((loc.u||0)>wu)S.dirty.add(w.id)});
+ return ch}
 async function sync(){
  if(!syncOn()||syncing)return;syncing=true;S.sync='busy';paintSync();
- const base=S.cfg.url.replace(/\/+$/,'')+'/rest/v1/together_items';
- const H={apikey:S.cfg.key,Authorization:'Bearer '+S.cfg.key,'Content-Type':'application/json'};
+ const base=baseUrl()+'/rest/v1/together_items';
+ const key=S.cfg.key.replace(/\s+/g,'').replace(/^["']|["']$/g,'');
+ const H={apikey:key,'Content-Type':'application/json'};
+ if(!/^sb_/.test(key))H.Authorization='Bearer '+key;
  try{
-  const sent={};const rows=[];
-  S.dirty.forEach(id=>{const x=S.shared.find(y=>y.id===id);if(!x)return;const d=Object.assign({},x);delete d.id;delete d.u;delete d.x;sent[id]=x.u;
-   rows.push({space:S.cfg.space,id:id,data:d,updated_at:x.u||Date.now(),deleted:!!x.x})});
-  if(rows.length){const r=await fetch(base+'?on_conflict=space,id',{method:'POST',headers:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},H),body:JSON.stringify(rows)});
-   if(!r.ok)throw new Error('Upload failed ('+r.status+')');
-   Object.keys(sent).forEach(id=>{const x=S.shared.find(y=>y.id===id);if(!x||x.u===sent[id])S.dirty.delete(id)})}
-  const r=await fetch(base+'?space=eq.'+encodeURIComponent(S.cfg.space)+'&select=id,data,updated_at,deleted&limit=5000',{headers:H});
-  if(!r.ok)throw new Error('Download failed ('+r.status+')');
-  const got=await r.json();let ch=false;
-  got.forEach(w=>{const i=S.shared.findIndex(x=>x.id===w.id),loc=i>=0?S.shared[i]:null,wu=Number(w.updated_at);
-   if(!loc||wu>(loc.u||0)){const o=Object.assign({},w.data,{id:w.id,u:wu});if(w.deleted){o.t='del';o.x=true}if(i>=0)S.shared[i]=o;else S.shared.push(o);ch=true}
-   else if((loc.u||0)>wu)S.dirty.add(w.id)});
-  S.sync='ok';S.syncErr='';save();if(ch)render();else{paintSync()}
-  if(S.dirty.size)scheduleSync()
+  const evs=[];let ch=false;
+  if(S.cfg.space)ch=await syncOne('shared',S.cfg.space,base,H,evs)||ch;
+  if(S.cfg.pspace)ch=await syncOne('priv','p-'+S.cfg.pspace,base,H,[])||ch;
+  S.sync='ok';S.syncErr='';if(evs.length)notify(evs);save();if(ch)render();else paintSync();
+  if([...S.dirty].some(id=>(S.cfg.space&&S.shared.some(x=>x.id===id))||(S.cfg.pspace&&S.priv.some(x=>x.id===id))))scheduleSync()
  }catch(e){S.sync='err';S.syncErr=(e&&e.message)||'Network problem';paintSync()}
  syncing=false}
+const describe=e=>nameOf(e.who)+(e.k==='add'?' added “':' completed “')+e.title+'”';
+function notify(evs){
+ evs.forEach(e=>S.activity.unshift(Object.assign({},e,{n:true})));S.activity=S.activity.slice(0,50);S.unread+=evs.length;paintBell();
+ const m=evs.map(describe),text=m.length===1?m[0]:m.length+' updates: '+m.slice(0,2).join('; ')+(m.length>2?'…':'');
+ if(!document.hidden)flash(text);else if(S.cfg.notify)sysNotify('Together',text)}
+async function sysNotify(title,body){
+ try{if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const reg=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration():null;
+  if(reg&&reg.showNotification)await reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:'together',renotify:true});
+  else new Notification(title,{body:body,icon:'icon-192.png'})}catch(e){}}
+async function enableNotify(){
+ if(!('Notification' in window)){flash('This browser does not support notifications. On iPhone, add the app to your Home Screen first.');return false}
+ let p=Notification.permission;if(p==='default'){try{p=await Notification.requestPermission()}catch(e){}}
+ if(p==='granted'){S.cfg.notify=true;save();return true}
+ flash('Notifications are blocked. Allow them in your phone or browser settings.');return false}
+function paintBell(){const b=$('#bdg');if(!b)return;b.hidden=!S.unread;b.textContent=S.unread>99?'99+':S.unread;
+ try{if(S.unread){navigator.setAppBadge&&navigator.setAppBadge(S.unread)}else{navigator.clearAppBadge&&navigator.clearAppBadge()}}catch(e){}}
+function openActivity(){
+ const items=S.activity.slice(),unread=S.unread;S.unread=0;S.activity.forEach(a=>{a.n=false});save();paintBell();
+ const on=S.cfg.notify&&('Notification' in window)&&Notification.permission==='granted';
+ openSheet(el('div',{class:'help'},el('h2',{text:'Activity'}),
+  items.length?items.map((e,i)=>el('div',{class:'act'+(i<unread?' new':'')},describe(e),el('small',{text:new Date(e.at).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})}))):el('p',null,syncOn()?'Nothing yet. When your partner adds or completes a shared task, it shows up here.':'Turn on sync in ⚙ Settings to see what your partner adds or completes.'),
+  el('h2',{style:'margin-top:16px',text:'Phone notifications'}),
+  el('p',null,'You get a banner when the other person adds or completes a shared task. It arrives while the app is open or recently used. Alerts for a fully closed app need a push server (not set up).'),
+  el('div',{class:'btns'},
+   el('button',{class:'btn',onclick:async()=>{if(on){S.cfg.notify=false;save();flash('Notifications off');openActivity()}else if(await enableNotify()){flash('Notifications on');openActivity()}}},on?'Turn off':'Turn on'),
+   on&&el('button',{class:'btn ghost',onclick:()=>{sysNotify('Together','Test: notifications are working ✓');flash('Test sent')}},'Send test')),
+  el('div',{class:'btns'},el('button',{class:'btn ghost',onclick:closeSheet},'Close'))))}
 function paintSync(){
  const sy=$('#sync');if(!sy)return;
  if(!syncOn()){sy.textContent='On this device';sy.className='pill'}
@@ -256,17 +344,18 @@ function fmtDue(t){const d=diff(t.due,today());let l;
 /* ---------- actions ---------- */
 function clean(t){const o=Object.assign({},t);delete o._scope;return o}
 function saveTask(t,oldScope){const o=clean(t);o.t='task';const sc=scopeOf(o.list);if(oldScope&&oldScope!==sc)removeDoc(oldScope,o.id);put(sc,o)}
-function toggle(t){
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}};
+function toggle(t){const prev=clean(t);
  if(t.rep&&t.rep!=='none'&&!t.done){const base=(t.due&&t.due>=today())?t.due:today();
   const nx=t.rep==='daily'?addDays(base,1):t.rep==='weekly'?addDays(base,7):addMonths(base,1);
-  saveTask(Object.assign({},t,{due:nx,doneAt:Date.now(),sub:(t.sub||[]).map(s=>({t:s.t,d:false}))}));flash('Done ✓ next on '+pd(nx).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}));return}
- saveTask(Object.assign({},t,{done:!t.done,doneAt:!t.done?Date.now():0}))}
+  saveTask(Object.assign({},t,{due:nx,doneAt:Date.now(),doneBy:S.me,sub:(t.sub||[]).map(s=>({t:s.t,d:false}))}));buzz();flash('Done ✓ next on '+pd(nx).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}),()=>saveTask(prev));return}
+ saveTask(Object.assign({},t,{done:!t.done,doneAt:!t.done?Date.now():0,doneBy:!t.done?S.me:''}));buzz();flash(t.done?'Marked not done':'Done ✓',()=>saveTask(prev))}
 function parseQuick(s){let pri=2,due='',title=s.trim();
  for(let i=0;i<2;i++){
   if(/!+\s*$/.test(title)){pri=3;title=title.replace(/!+\s*$/,'').trim()}
   const m=title.match(/\b(today|tomorrow)\s*$/i);if(m){due=m[1].toLowerCase()==='today'?today():addDays(today(),1);title=title.slice(0,m.index).trim()}}
  return{title:title||s.trim(),pri,due}}
-function quickAdd(txt){const p=parseQuick(txt);if(!p.title)return;
+function quickAdd(txt){const p=parseQuick(txt);if(!p.title)return;const qf=S.qf||{};if(qf.hi)p.pri=3;if(qf.due&&!p.due)p.due=qf.due==='today'?today():addDays(today(),1);S.qf={hi:false,due:''};
  const lid=S.list!=='all'?S.list:'together';
  saveTask({id:uid(),t:'task',title:p.title,notes:'',list:lid,pri:p.pri,due:p.due,time:'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now(),by:S.me})}
 
@@ -307,22 +396,28 @@ function viewTasks(){
   if(done.length){box.append(el('div',{class:'sec',text:'Completed ('+done.length+')'}));done.slice(0,S.filter==='done'?999:20).forEach(t=>box.append(card(t,S.list==='all')))}};
  fill();
  const q=el('input',{id:'q',type:'text',placeholder:'Search…',value:S.q,'aria-label':'Search tasks',oninput:e=>{S.q=e.target.value;fill()}});
- const qa=el('input',{id:'qa',type:'text',placeholder:'Quick add: "Book florist tomorrow !" (! = high priority)',value:S.qa,'aria-label':'Quick add task',
+ const qa=el('input',{id:'qa',type:'text',enterkeyhint:'done',autocomplete:'off',placeholder:'Add a task…',value:S.qa,'aria-label':'Quick add task',
   oninput:e=>{S.qa=e.target.value}});
  return el('div',null,chipsRow(),
-  el('form',{class:'qa',onsubmit:e=>{e.preventDefault();const v=S.qa;S.qa='';if(v.trim())quickAdd(v);else render()}},qa,el('button',{class:'btn',type:'submit'},'Add')),
-  el('div',{class:'tools'},q,
+  el('form',{class:'qa',onsubmit:e=>{e.preventDefault();const v=S.qa;S.qa='';if(v.trim()){quickAdd(v);const n=$('#qa');if(n)n.focus()}else render()}},qa,el('button',{class:'btn',type:'submit'},'Add')),
+  (()=>{S.qf=S.qf||{hi:false,due:''};const qf=S.qf,keep=e=>e.preventDefault();return el('div',{class:'qchips'},
+   el('button',{type:'button',class:'chip'+(qf.hi?' on':''),onmousedown:keep,onclick:()=>{qf.hi=!qf.hi;render()}},'⚑ High'),
+   el('button',{type:'button',class:'chip'+(qf.due==='today'?' on':''),onmousedown:keep,onclick:()=>{qf.due=qf.due==='today'?'':'today';render()}},'Today'),
+   el('button',{type:'button',class:'chip'+(qf.due==='tomorrow'?' on':''),onmousedown:keep,onclick:()=>{qf.due=qf.due==='tomorrow'?'':'tomorrow';render()}},'Tomorrow'),
+   el('button',{type:'button',class:'chip',onclick:openBulk},'📋 Paste list'))})(),
+  el('div',{class:'tools'},q,el('button',{class:'chip'+(S.showTools?' on':''),onclick:()=>{S.showTools=!S.showTools;render()}},'Filter'+((S.filter!=='open'||S.sort!=='smart'||S.mine)?' •':''))),
+  S.showTools&&el('div',{class:'tools'},
    el('select',{'aria-label':'Show',onchange:e=>{S.filter=e.target.value;render()}},
     el('option',{value:'open',selected:S.filter==='open'},'Open'),el('option',{value:'done',selected:S.filter==='done'},'Done'),el('option',{value:'all',selected:S.filter==='all'},'All')),
    el('select',{'aria-label':'Sort',onchange:e=>{S.sort=e.target.value;render()}},
     el('option',{value:'smart',selected:S.sort==='smart'},'Smart order'),el('option',{value:'due',selected:S.sort==='due'},'Due date'),
     el('option',{value:'pri',selected:S.sort==='pri'},'Priority'),el('option',{value:'newest',selected:S.sort==='newest'},'Newest')),
    el('button',{class:'chip'+(S.mine?' on':''),onclick:()=>{S.mine=!S.mine;render()}},'👤 Mine')),
-  S.sort==='smart'&&el('div',{class:'hint',text:'Smart order = task priority + list priority + how soon it is due.'}),
+  (S.showTools&&S.sort==='smart')&&el('div',{class:'hint',text:'Smart order = task priority + list priority + how soon it is due.'}),
   box)}
 
 /* ---------- calendar view ---------- */
-function viewCal(){
+function viewCal(noChips){
  const first=pd(S.month),title=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
  const off=(first.getDay()+6)%7,start=addDays(S.month,-off);
  const by={};visible(true).forEach(t=>{if(t.due)(by[t.due]=by[t.due]||[]).push(t)});
@@ -335,7 +430,7 @@ function viewCal(){
  const dayTasks=(by[S.sel]||[]).slice().sort(cmp);
  const od=S.sel===today()?visible(true).filter(t=>!t.done&&t.due&&t.due<today()).sort(cmp):[];
  const hd=pd(S.sel).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
- return el('div',null,chipsRow(),
+ return el('div',null,noChips?null:chipsRow(),
   el('div',{class:'cal'},
    el('div',{class:'calh'},el('button',{'aria-label':'Previous month',onclick:()=>{S.month=addMonths(S.month,-1);render()}},'‹'),
     el('h2',{text:title}),
@@ -434,7 +529,7 @@ function editTask(t,preset){
   el('div',{class:'row'},fld('Due date',due),fld('Time (optional)',tm)),
   el('div',{class:'fld'},el('button',{type:'button',class:'mini',onclick:()=>setDue(0)},'Today'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(1)},'Tomorrow'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(7)},'Next week'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(null)},'No date')),
   asg,fld('Steps',el('div',null,subBox,subIn)),fld('Notes',notes),
-  el('div',{class:'btns'},t&&el('button',{class:'btn danger',onclick:()=>{closeSheet();removeDoc(oldScope,d.id);render();flash('Task deleted')}},'Delete'),
+  el('div',{class:'btns sticky'},t&&el('button',{class:'btn danger',onclick:()=>{const snap=clean(t);closeSheet();removeDoc(oldScope,d.id);render();flash('Task deleted',()=>saveTask(snap))}},'Delete'),
    el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:save},'Save'))));
  setTimeout(()=>{if(!t)title.focus()},50)}
 
@@ -458,22 +553,68 @@ function openLists(){
   el('div',{class:'btns'},el('button',{class:'btn ghost',onclick:closeSheet},'Close'),el('button',{class:'btn',onclick:()=>{const n=nm.value.trim();if(!n){nm.focus();return}
    const lid='c'+uid();put(sc.value,{id:'l_'+lid,t:'list',lid:lid,name:n,icon:ic.value.trim()||'📋',lp:Number(pr.value),hidden:false,custom:true,scope:sc.value});S.list=lid;openLists()}},'Add list'))))}
 
+function openBulk(){
+ const ta=el('textarea',{placeholder:'One task per line.\nEnd a line with ! for high priority, or with today or tomorrow for a date.',style:'min-height:200px'});
+ const sel=el('select',{'aria-label':'List'});
+ [['Shared','shared'],['Private','priv']].forEach(g=>{const ls=LISTS.filter(l=>l.scope===g[1]&&!l.hidden);if(ls.length)sel.append(el('optgroup',{label:g[0]},ls.map(l=>el('option',{value:l.id,selected:l.id===(S.list!=='all'?S.list:'together')},l.icon+' '+l.name))))});
+ const go=()=>{const lines=ta.value.split('\n').map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)]|\[[ xX]?\])\s+/,'').trim()).filter(Boolean);if(!lines.length){ta.focus();return}
+  const list=sel.value;closeSheet();
+  lines.forEach((ln,i)=>{const p=parseQuick(ln);saveTask({id:uid(),t:'task',title:p.title,notes:'',list:list,pri:p.pri,due:p.due,time:'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now()+i,by:S.me})});
+  flash(lines.length+(lines.length===1?' task added':' tasks added'))};
+ openSheet(el('div',null,el('h2',{text:'Paste a list'}),fld('Add to list',sel),fld('Tasks (one per line)',ta),
+  el('div',{class:'btns sticky'},el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:go},'Add all'))));
+ setTimeout(()=>ta.focus(),50)}
+function setupLink(personal){const o={u:S.cfg.url.replace(/\s+/g,''),k:S.cfg.key.replace(/\s+/g,''),s:S.cfg.space};if(personal&&S.cfg.pspace)o.p=S.cfg.pspace;
+ const b=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ return location.origin+location.pathname+'#setup='+b}
+function showQR(box,text){
+ const draw=()=>{box.replaceChildren();const w=el('div',{style:'background:#fff;padding:12px;display:inline-block;border-radius:10px;margin-top:8px'});box.append(w);
+  try{new window.QRCode(w,{text:text,width:220,height:220,correctLevel:window.QRCode.CorrectLevel.L})}catch(e){box.replaceChildren(el('small',{text:'Could not draw the QR code. Copy the link instead.'}))}};
+ box.replaceChildren(el('small',{text:'Loading QR code…'}));if(window.QRCode){draw();return}
+ const sc=el('script',{src:'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'});sc.onload=draw;
+ sc.onerror=()=>box.replaceChildren(el('small',{text:'The QR code needs an internet connection. Copy the link instead.'}));document.head.append(sc)}
+function linkBlock(title,note,link){const qr=el('div');
+ return el('div',{class:'lrow'},el('div',{class:'top'},el('span',{text:title})),el('small',{style:'color:var(--mute)',text:note}),
+  el('input',{type:'text',value:link,readonly:true,onfocus:e=>e.target.select(),style:'margin-top:8px'}),
+  el('div',{class:'btns',style:'margin-top:8px'},
+   el('button',{class:'btn',onclick:()=>{try{navigator.clipboard.writeText(link).then(()=>flash('Link copied'),()=>flash('Select the link and copy it'))}catch(e){flash('Select the link and copy it')}}},'Copy link'),
+   el('button',{class:'btn ghost',onclick:()=>showQR(qr,link)},'Show QR')),qr)}
+function openPhoneSetup(){
+ if(!(S.cfg.url&&S.cfg.key&&S.cfg.space)){flash('Save your Supabase details and household code first');return}
+ openSheet(el('div',{class:'help'},el('h2',{text:'Set up another device'}),
+  el('p',null,'Open one of these links (or scan the QR code) on the other device. It fills in your sync details so nothing has to be typed.'),
+  location.protocol==='file:'&&el('p',{style:'color:var(--md)'},'You opened the app as a file. Open it from its web address instead, so the link works on other devices.'),
+  linkBlock('My other device (phone or computer)',S.cfg.pspace?'Includes your personal code, so your private lists follow you.':'Shared lists only. Add a personal code in Settings to carry private lists too.',setupLink(true)),
+  linkBlock('My wife’s phone','Shared lists only. Her private lists stay on her phone.',setupLink(false)),
+  el('p',null,'Links contain your sync key. Send them privately and do not post them.'),
+  el('div',{class:'btns'},el('button',{class:'btn ghost',onclick:closeSheet},'Close'))))}
+function readSetup(){
+ const m=location.hash.match(/^#setup=([\w-]+)/);if(!m)return;
+ try{const o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(!o.u||!o.k)throw 0;
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  openSheet(el('div',{class:'help'},el('h2',{text:'Connect this device?'}),
+   el('p',null,'This will sync the shared lists'+(o.p?' and your private lists':'')+' with:'),el('p',null,el('b',{text:String(o.u)})),
+   el('div',{class:'btns'},el('button',{class:'btn ghost',onclick:closeSheet},'Not now'),
+    el('button',{class:'btn',onclick:()=>{S.cfg.url=String(o.u);S.cfg.key=String(o.k);S.cfg.space=String(o.s||'');S.cfg.pspace=String(o.p||'');
+     if(S.cfg.pspace)S.priv.forEach(x=>{if(!x.u)x.u=Date.now();S.dirty.add(x.id)});if(!S.cfg.since)S.cfg.since=Date.now();S.sync='off';save();closeSheet();render();flash('Connected. Add your name in ⚙ Settings.');sync()}},'Connect'))))}catch(e){}}
 function openInfo(){
  openSheet(el('div',{class:'help'},el('h2',{text:'How it works'}),
   el('p',null,el('b',{text:'Shared lists'}),' (Together, Wedding, Groceries, plus any you add as shared) can sync between your phones once you connect them in ⚙ Settings.'),
   el('p',null,el('b',{text:'Private lists'}),' (School, Business) are 🔒 kept only on this device and never uploaded.'),
   el('p',null,el('b',{text:'Smart order: '}),'priority of the task + priority of its list + how close the due date is. Overdue and due-today items always float up.'),
+  el('p',null,el('b',{text:'On a computer: '}),'N new task, A quick add, / search, 1 to 4 switch tabs. The layout widens automatically.'),
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
 const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);";
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
  const url=el('input',{type:'text',value:S.cfg.url||'',placeholder:'https://xxxx.supabase.co',autocapitalize:'off',autocomplete:'off'});
- const key=el('input',{type:'text',value:S.cfg.key||'',placeholder:'anon public key',autocapitalize:'off',autocomplete:'off'});
+ const key=el('input',{type:'text',value:S.cfg.key||'',placeholder:'anon or publishable key',autocapitalize:'off',autocomplete:'off'});
  const sp=el('input',{type:'text',value:S.cfg.space||'',placeholder:'Household code (same on both phones)',autocapitalize:'off',autocomplete:'off'});
- const gen=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789';let r='';const a=new Uint32Array(14);(crypto&&crypto.getRandomValues)?crypto.getRandomValues(a):a.forEach((_,i)=>a[i]=Math.random()*4e9);a.forEach(n=>{r+=c[n%c.length]});sp.value=r};
+ const psp=el('input',{type:'text',value:S.cfg.pspace||'',placeholder:'Personal code (optional, keep it to yourself)',autocapitalize:'off',autocomplete:'off'});
+ const gen=t=>{const c='abcdefghjkmnpqrstuvwxyz23456789';let r='';const a=new Uint32Array(14);(crypto&&crypto.getRandomValues)?crypto.getRandomValues(a):a.forEach((_,i)=>a[i]=Math.random()*4e9);a.forEach(n=>{r+=c[n%c.length]});t.value=r};
  const file=el('input',{type:'file',accept:'application/json,.json',hidden:true,onchange:e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);
-   (d.priv||[]).forEach(x=>{if(x&&x.id&&!S.priv.some(y=>y.id===x.id))S.priv.push(x)});
+   (d.priv||[]).forEach(x=>{if(x&&x.id&&!S.priv.some(y=>y.id===x.id)){x.u=x.u||Date.now();S.priv.push(x);S.dirty.add(x.id)}});
    (d.shared||[]).forEach(x=>{if(!x||!x.id)return;const i=S.shared.findIndex(y=>y.id===x.id);if(i<0)S.shared.push(x);else if((x.u||0)>(S.shared[i].u||0))S.shared[i]=x;S.dirty.add(x.id)});
    save();render();scheduleSync();flash('Backup restored');closeSheet()}catch(err){flash('That file is not a valid backup')}};rd.readAsText(f)}});
  const applyName=()=>{const n=nm.value.trim();if(n!==(S.cfg.name||'')){S.cfg.name=n;if(n)put('shared',{id:'m_'+S.me,t:'member',name:n});else save()}};
@@ -481,13 +622,15 @@ function openSettings(){
   fld('Your name',nm),
   el('h2',{style:'margin-top:16px',text:'Sync shared lists (optional)'}),
   el('p',null,'Needs a free Supabase project (see SETUP.md in the app folder). Your partner enters the same three values. Private lists never sync.'),
-  fld('Project URL',url),fld('Anon public key',key),
-  fld('Household code',el('div',{class:'row'},sp,el('button',{type:'button',class:'btn ghost',style:'flex:0 0 auto',onclick:gen},'Generate'))),
+  fld('Project URL',url),fld('Anon or publishable key (starts with eyJ or sb_publishable_)',key),
+  fld('Household code (shared lists)',el('div',{class:'row'},sp,el('button',{type:'button',class:'btn ghost',style:'flex:0 0 auto',onclick:()=>gen(sp)},'Generate'))),
+  fld('Personal code (your private lists, across your own devices)',el('div',{class:'row'},psp,el('button',{type:'button',class:'btn ghost',style:'flex:0 0 auto',onclick:()=>gen(psp)},'Generate'))),
   el('details',null,el('summary',{text:'SQL to paste into Supabase once'}),el('pre',{text:SQL}),
    el('button',{class:'mini',onclick:()=>{try{navigator.clipboard.writeText(SQL).then(()=>flash('SQL copied'),()=>flash('Select and copy it manually'))}catch(e){flash('Select and copy it manually')}}},'Copy SQL')),
   el('div',{class:'btns'},
-   el('button',{class:'btn',onclick:()=>{applyName();S.cfg.url=url.value.trim();S.cfg.key=key.value.trim();S.cfg.space=sp.value.trim();S.sync='off';save();closeSheet();render();if(syncOn()){flash('Syncing…');sync()}else flash('Saved')}},'Save'),
-   syncOn()&&el('button',{class:'btn danger',onclick:()=>{S.cfg.url='';S.cfg.key='';S.cfg.space='';S.sync='off';save();closeSheet();render();flash('Sync turned off')}},'Disconnect')),
+   el('button',{class:'btn',onclick:()=>{applyName();S.cfg.url=url.value.trim();S.cfg.key=key.value.trim();S.cfg.space=sp.value.trim();S.cfg.pspace=psp.value.trim();if(S.cfg.pspace)S.priv.forEach(x=>{if(!x.u)x.u=Date.now();S.dirty.add(x.id)});if(!S.cfg.since)S.cfg.since=Date.now();S.sync='off';save();closeSheet();render();if(syncOn()){flash('Syncing…');sync()}else flash('Saved')}},'Save'),
+   syncOn()&&el('button',{class:'btn danger',onclick:()=>{S.cfg.url='';S.cfg.key='';S.cfg.space='';S.cfg.pspace='';S.cfg.since=0;S.sync='off';save();closeSheet();render();flash('Sync turned off')}},'Disconnect')),
+  el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'btn ghost',onclick:openPhoneSetup},'📱 Set up another device (link or QR)')),
   el('h2',{style:'margin-top:18px',text:'Backup'}),
   el('div',{class:'btns',style:'margin-top:0'},
    el('button',{class:'btn ghost',onclick:()=>{const t=JSON.stringify({app:'together',saved:new Date().toISOString(),shared:S.shared,priv:S.priv});
@@ -497,14 +640,21 @@ function openSettings(){
 
 function openSheet(content){const s=$('#sheet');s.replaceChildren(el('div',{class:'scrim',onclick:closeSheet}),el('div',{class:'panel',role:'dialog','aria-modal':'true'},content));s.hidden=false}
 function closeSheet(){$('#sheet').hidden=true}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){closeSheet();return}
+ const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||!$('#sheet').hidden)return;
+ if(e.key==='n'){e.preventDefault();editTask(null,S.tab==='cal'?{due:S.sel}:null)}
+ else if(e.key==='a'||e.key==='/'){e.preventDefault();if(S.tab!=='tasks'){S.tab='tasks';render()}const n=$(e.key==='a'?'#qa':'#q');if(n)n.focus()}
+ else if('1234'.includes(e.key)&&e.key){S.tab=['tasks','cal','focus','stats'][Number(e.key)-1];render()}});
+try{window.matchMedia('(min-width:960px)').addEventListener('change',()=>render())}catch(e){}
 
 /* ---------- render ---------- */
 function render(){
  LISTS=lists();
  const ae=document.activeElement,aid=ae&&ae.id&&['q','qa'].includes(ae.id)?ae.id:null,pos=aid?ae.selectionStart:0;
  paintSync();
- $('#view').replaceChildren(S.tab==='tasks'?viewTasks():S.tab==='cal'?viewCal():S.tab==='focus'?viewFocus():viewStats());
+ const desk=!!(window.matchMedia&&window.matchMedia('(min-width:960px)').matches);
+ $('#view').replaceChildren(S.tab==='tasks'?(desk?el('div',{class:'cols'},viewTasks(),el('div',{class:'side'},viewCal(true))):viewTasks()):S.tab==='cal'?viewCal():S.tab==='focus'?viewFocus():viewStats());
  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===S.tab));
  $('#fab').hidden=!(S.tab==='tasks'||S.tab==='cal');
  if(aid){const n=$('#'+aid);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
@@ -513,9 +663,11 @@ document.querySelectorAll('#nav button').forEach(x=>x.addEventListener('click',(
 $('#fab').addEventListener('click',()=>editTask(null,S.tab==='cal'?{due:S.sel}:null));
 $('#infoBtn').addEventListener('click',openInfo);
 $('#setBtn').addEventListener('click',openSettings);
+$('#bellBtn').addEventListener('click',openActivity);
+$('#newBtn').addEventListener('click',()=>editTask(null,S.tab==='cal'?{due:S.sel}:null));
 
 /* ---------- start ---------- */
-load();render();
+load();render();paintBell();readSetup();
 if(syncOn())sync();
 setInterval(()=>{if(syncOn()&&!document.hidden)sync()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncOn())sync()});
