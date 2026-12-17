@@ -188,6 +188,11 @@ nav button{padding:8px 0;font-size:12px}nav button span{font-size:22px}
  .panel{border-radius:20px}
 }
 </style>
+<style>
+.chips{flex-wrap:wrap;overflow:visible}
+.chips .chip{padding:8px 12px;font-size:14px}
+.chip.add{border-style:dashed;color:var(--acc)}
+</style>
 <script>
 (function(){
 'use strict';
@@ -380,7 +385,7 @@ function chipsRow(){
   el('button',{class:'chip'+(S.list==='all'?' on':''),onclick:()=>{S.list='all';render()}},'All',el('i',{text:tasks.length})));
  LISTS.filter(l=>!l.hidden||S.list===l.id).forEach(l=>row.append(el('button',{class:'chip'+(S.list===l.id?' on':''),onclick:()=>{S.list=l.id;render()}},
   l.icon+' '+l.name+(l.scope==='priv'?' 🔒':''),el('i',{text:tasks.filter(t=>t.list===l.id).length}))));
- row.append(el('button',{class:'chip',onclick:openLists},'⚙ Lists'));return row}
+ row.append(el('button',{class:'chip add',onclick:()=>openLists(true)},'＋ New list'),el('button',{class:'chip',onclick:()=>openLists(false)},'⚙ Lists'));return row}
 function visible(ignoreDone){
  const q=S.q.trim().toLowerCase();
  return allTasks().filter(t=>(S.list==='all'||t.list===S.list)&&(!S.mine||t.assignee===S.me)&&(!q||(t.title+' '+(t.notes||'')).toLowerCase().includes(q))&&
@@ -534,7 +539,7 @@ function editTask(t,preset){
  setTimeout(()=>{if(!t)title.focus()},50)}
 
 /* ---------- list manager (list priority lives here) ---------- */
-function openLists(){
+function openLists(focusNew){
  const nm=el('input',{type:'text',placeholder:'New list name, e.g. Trip to Hue'}),ic=el('input',{type:'text',value:'📋','aria-label':'Emoji',style:'text-align:center;flex:0 0 64px'});
  const sc=el('select',{'aria-label':'Who sees it'},el('option',{value:'shared'},'Shared with partner'),el('option',{value:'priv'},'Private to me'));
  const pr=el('select',{'aria-label':'List priority'},el('option',{value:3},'High priority'),el('option',{value:2,selected:true},'Normal priority'),el('option',{value:1},'Low priority'));
@@ -551,7 +556,8 @@ function openLists(){
   el('div',{class:'row',style:'grid-template-columns:70px 1fr'},ic,nm),el('div',{style:'height:8px'}),
   el('div',{class:'row'},sc,pr),
   el('div',{class:'btns'},el('button',{class:'btn ghost',onclick:closeSheet},'Close'),el('button',{class:'btn',onclick:()=>{const n=nm.value.trim();if(!n){nm.focus();return}
-   const lid='c'+uid();put(sc.value,{id:'l_'+lid,t:'list',lid:lid,name:n,icon:ic.value.trim()||'📋',lp:Number(pr.value),hidden:false,custom:true,scope:sc.value});S.list=lid;openLists()}},'Add list'))))}
+   const lid='c'+uid();S.list=lid;put(sc.value,{id:'l_'+lid,t:'list',lid:lid,name:n,icon:ic.value.trim()||'📋',lp:Number(pr.value),hidden:false,custom:true,scope:sc.value});closeSheet();flash('List added')}},'Add list'))));
+ if(focusNew)setTimeout(()=>{try{nm.scrollIntoView({block:'center'});nm.focus()}catch(e){}},80)}
 
 function openBulk(){
  const ta=el('textarea',{placeholder:'One task per line.\nEnd a line with ! for high priority, or with today or tomorrow for a date.',style:'min-height:200px'});
@@ -605,7 +611,7 @@ function openInfo(){
   el('p',null,el('b',{text:'On a computer: '}),'N new task, A quick add, / search, 1 to 4 switch tabs. The layout widens automatically.'),
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
-const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);";
+const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ndrop policy if exists \"household access\" on public.together_items;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);\ngrant usage on schema public to anon;\ngrant select, insert, update, delete on public.together_items to anon;";
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
  const url=el('input',{type:'text',value:S.cfg.url||'',placeholder:'https://xxxx.supabase.co',autocapitalize:'off',autocomplete:'off'});

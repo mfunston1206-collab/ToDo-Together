@@ -1,4 +1,4 @@
--- Run once in Supabase: SQL Editor > New query > paste > Run.
+-- Run once in Supabase: SQL Editor > New query > paste > Run. Safe to run again.
 create table if not exists public.together_items (
   space text not null,
   id text not null,
@@ -8,5 +8,8 @@ create table if not exists public.together_items (
   primary key (space, id)
 );
 alter table public.together_items enable row level security;
+drop policy if exists "household access" on public.together_items;
 create policy "household access" on public.together_items
   for all to anon using (true) with check (true);
+grant usage on schema public to anon;
+grant select, insert, update, delete on public.together_items to anon;
