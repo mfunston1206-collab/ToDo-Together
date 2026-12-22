@@ -203,6 +203,15 @@ nav button{padding:8px 0;font-size:12px}nav button span{font-size:22px}
 .grp .n{font-size:12px;font-weight:600;background:var(--acc2);color:var(--acc);border-radius:99px;padding:2px 9px;flex:none}
 .grp .n.w{background:color-mix(in srgb,var(--hi) 16%,transparent);color:var(--hi)}
 .grp.sub{margin:8px 0 0 12px;padding:7px 10px;font-size:14px;font-weight:600;background:var(--bg)}
+.dayh{flex-wrap:wrap;gap:6px}.dayh>div{display:flex;gap:6px}
+.dot.ev{background:var(--acc);border-radius:2px;width:7px}
+.evc{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:14px;padding:11px 12px;margin:8px 0;cursor:pointer}
+.evc .tm{flex:0 0 58px;font-size:13px;font-weight:700;color:var(--acc);line-height:1.25}.evc .tm small{display:block;font-weight:500;color:var(--mute)}
+.evc .tb2{flex:1;min-width:0}.evc .tt{font-weight:600;word-break:break-word}.evc.past{opacity:.6}
+.nextup{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:0 0 10px}
+.nextup h3{margin:2px 0 4px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;display:flex;justify-content:space-between}
+.nextup .nr{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);cursor:pointer;font-size:14px}.nextup .nr:first-of-type{border-top:0}
+.nextup .nd{flex:0 0 92px;color:var(--acc);font-weight:600}.nextup .nt{flex:1;min-width:0;word-break:break-word}
 .gbar{display:flex;gap:8px;margin:2px 0 0}.gbar .chip{padding:6px 11px;font-size:13px}
 .task{-webkit-touch-callout:none}
 .task.pick{outline:2px solid var(--acc);outline-offset:-2px;background:color-mix(in srgb,var(--acc) 8%,var(--card))}
@@ -270,11 +279,11 @@ function el(t,p,...k){const e=document.createElement(t);if(p)for(const a in p){c
  k.flat(9).forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)))});return e}
 
 const S={tab:'tasks',list:'all',filter:'open',mine:false,q:'',qa:'',sort:'smart',month:ymd(new Date()).slice(0,8)+'01',sel:today(),
- shared:[],priv:[],me:'',dirty:new Set(),cfg:{url:'',key:'',space:'',pspace:'',name:'',notify:false,since:0},activity:[],unread:0,sync:'off',syncErr:'',storeOk:true,col:{},gby:'list',tag:'',mny:{sub:'bud',bid:null,aid:null,month:'',cur:'',lim:40},selMode:false,picked:new Set(),pool:[],nb:false};
+ shared:[],priv:[],me:'',dirty:new Set(),cfg:{url:'',key:'',space:'',pspace:'',name:'',notify:false,since:0,keepDays:30},activity:[],unread:0,sync:'off',syncErr:'',storeOk:true,col:{},fired:{},cmode:'month',gby:'list',tag:'',mny:{sub:'bud',bid:null,aid:null,month:'',cur:'',lim:40},selMode:false,picked:new Set(),pool:[],nb:false};
 let LISTS=[];
 const LS='together-standalone-v1';
-function save(){try{localStorage.setItem(LS,JSON.stringify({shared:S.shared,priv:S.priv,dirty:[...S.dirty],cfg:S.cfg,me:S.me,activity:S.activity,unread:S.unread,col:S.col,gby:S.gby}));return true}catch(e){S.storeOk=false;return false}}
-function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shared=d.shared||[];S.priv=d.priv||[];S.dirty=new Set(d.dirty||[]);S.cfg=Object.assign(S.cfg,d.cfg||{});S.me=d.me||'';S.activity=d.activity||[];S.unread=d.unread||0;S.col=d.col||{};S.gby=d.gby||(d.group===false?'none':'list')}}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify({shared:S.shared,priv:S.priv,dirty:[...S.dirty],cfg:S.cfg,me:S.me,activity:S.activity,unread:S.unread,col:S.col,gby:S.gby,fired:S.fired}));return true}catch(e){S.storeOk=false;return false}}
+function load(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.shared=d.shared||[];S.priv=d.priv||[];S.dirty=new Set(d.dirty||[]);S.cfg=Object.assign(S.cfg,d.cfg||{});S.me=d.me||'';S.activity=d.activity||[];S.unread=d.unread||0;S.col=d.col||{};S.fired=d.fired||{};S.gby=d.gby||(d.group===false?'none':'list')}}catch(e){}
  if(!S.me)S.me='u'+uid();if(S.cfg.url&&S.cfg.key&&S.cfg.space&&!S.cfg.since)S.cfg.since=Date.now();try{localStorage.setItem(LS+'-probe','1');localStorage.removeItem(LS+'-probe')}catch(e){S.storeOk=false}save()}
 let toastT=0;
 function flash(m,undo,ms){const t=$('#toast');t.textContent=m;if(undo)t.append(el('button',{onclick:()=>{t.hidden=true;undo()}},'Undo'));t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},ms||(undo?5000:2600))}
@@ -336,11 +345,19 @@ function notify(evs){
  evs.forEach(e=>S.activity.unshift(Object.assign({},e,{n:true})));S.activity=S.activity.slice(0,50);S.unread+=evs.length;paintBell();
  const m=evs.map(describe),text=m.length===1?m[0]:m.length+' updates: '+m.slice(0,2).join('; ')+(m.length>2?'…':'');
  if(!document.hidden)flash(text);else if(S.cfg.notify)sysNotify('Together',text)}
-async function sysNotify(title,body){
- try{if(!('Notification' in window)||Notification.permission!=='granted')return;
-  const reg=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration():null;
-  if(reg&&reg.showNotification)await reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:'together',renotify:true});
-  else new Notification(title,{body:body,icon:'icon-192.png'})}catch(e){}}
+async function sysNotify(title,body,tag){
+ if(!('Notification' in window))return'unsupported';
+ if(Notification.permission!=='granted')return'permission:'+Notification.permission;
+ const opts={body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag||'together',renotify:true,vibrate:[120,60,120]};let err=null;
+ try{if('serviceWorker' in navigator){
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rj)=>setTimeout(()=>rj(new Error('The background helper is not running yet. Reload the app once and try again.')),4000))]);
+  await reg.showNotification(title,opts);return'ok'}}catch(e){err=e}
+ try{new Notification(title,opts);return'ok'}catch(e){return'error:'+((err&&err.message)||e.message||'unknown')}}
+function notifMsg(r){if(r==='ok')return'Test sent. Pull down your notification shade. If nothing is there, check Do Not Disturb and that Chrome or the app is allowed to show notifications.';
+ if(r==='permission:denied')return'Notifications are blocked. Open your phone Settings → Apps → this app or Chrome → Notifications and allow them, then try again.';
+ if(r==='permission:default')return'Notifications are not allowed yet. Tap Turn on notifications first.';
+ if(r==='unsupported')return'This browser cannot show notifications. On iPhone, add the app to your Home Screen first.';
+ return'Could not show it: '+String(r).replace(/^error:/,'')}
 async function enableNotify(){
  if(!('Notification' in window)){flash('This browser does not support notifications. On iPhone, add the app to your Home Screen first.');return false}
  let p=Notification.permission;if(p==='default'){try{p=await Notification.requestPermission()}catch(e){}}
@@ -357,7 +374,7 @@ function openActivity(){
   el('p',null,'You get a banner when the other person adds or completes a shared task. It arrives while the app is open or recently used. Alerts for a fully closed app need a push server (not set up).'),
   el('div',{class:'btns'},
    el('button',{class:'btn',onclick:async()=>{if(on){S.cfg.notify=false;save();flash('Notifications off');openActivity()}else if(await enableNotify()){flash('Notifications on');openActivity()}}},on?'Turn off':'Turn on'),
-   on&&el('button',{class:'btn ghost',onclick:()=>{sysNotify('Together','Test: notifications are working ✓');flash('Test sent')}},'Send test')),
+   on&&el('button',{class:'btn ghost',onclick:async()=>{const r=await sysNotify('Together','Test: notifications are working ✓','together-test');flash(notifMsg(r),null,9000)}},'Send test')),
   el('div',{class:'btns'},el('button',{class:'btn ghost',onclick:closeSheet},'Close'))))}
 function paintSync(){
  const sy=$('#sync');if(!sy)return;
@@ -516,6 +533,7 @@ function card(t,showList){
     (t.rep&&t.rep!=='none')&&el('span',{class:'tag plain',text:'🔁 '+t.rep}),
     (t.sub&&t.sub.length>0)&&el('span',{class:'tag plain',text:'☑ '+sd+'/'+t.sub.length}),
     (t.tags||[]).map(g=>el('span',{class:'tag plain',text:'#'+g})),
+    (t.done&&t.doneAt)&&el('span',{class:'tag plain',text:'✓ '+doneAgo(t)}),
     t.notes&&el('span',{class:'tag plain',text:'📝'}))))}
 function chipsRow(){
  const tasks=allTasks().filter(t=>!t.done);
@@ -524,6 +542,11 @@ function chipsRow(){
  LISTS.filter(l=>!l.hidden||S.list===l.id).forEach(l=>row.append(el('button',{class:'chip'+(S.list===l.id?' on':''),onclick:()=>{S.list=l.id;render()}},
   l.icon+' '+l.name+(l.scope==='priv'?' 🔒':''),el('i',{text:tasks.filter(t=>t.list===l.id).length}))));
  row.append(el('button',{class:'chip add',onclick:()=>openLists(true)},'＋ New list'),el('button',{class:'chip',onclick:()=>openLists(false)},'⚙ Lists'));return row}
+function purgeDone(){const d=Number(S.cfg.keepDays);if(!(d>0))return 0;const cut=Date.now()-d*864e5;
+ const old=allTasks().filter(t=>t.done&&t.doneAt&&t.doneAt<cut);if(!old.length)return 0;
+ S.nb=true;old.forEach(t=>removeDoc(t._scope,t.id));S.nb=false;save();scheduleSync();S.picked=new Set([...S.picked].filter(i=>!old.some(t=>t.id===i)));render();return old.length}
+function doneAgo(t){if(!t.doneAt)return'';const n=Math.floor((Date.now()-t.doneAt)/864e5);const l=n<=0?'today':n===1?'yesterday':n+' days ago';const d=Number(S.cfg.keepDays);
+ return 'Done '+l+((d>0)?' · deletes in '+Math.max(0,d-n)+'d':'')}
 const sectionsOf=l=>[...new Set(allTasks().filter(t=>t.list===l&&t.sec).map(t=>t.sec))].sort((a,b)=>a.localeCompare(b));
 const allTags=()=>[...new Set(allTasks().flatMap(t=>t.tags||[]))].sort();
 function visible(ignoreDone){
@@ -545,8 +568,9 @@ function viewTasks(){
   const m={};ts.filter(t=>t.sec).forEach(t=>(m[t.sec]=m[t.sec]||[]).push(t));
   Object.keys(m).sort((a,b)=>a.localeCompare(b)).forEach(sc=>{const k='s:'+gk+':'+sc,l=m[sc].filter(t=>t.due&&t.due<today()).length;
    box.append(hdr(k,sc,m[sc].length,l,m[sc].map(t=>t.id),true));if(!isCol(k))m[sc].forEach(t=>box.append(card(t,showL)))})};
- const fill=()=>{box.replaceChildren();const v=visible(false);S.pool=v.map(t=>t.id);
-  const open=v.filter(t=>!t.done).sort(cmp),done=v.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+ const fill=()=>{box.replaceChildren();const v=visible(true);
+  const open=S.filter==='done'?[]:v.filter(t=>!t.done).sort(cmp),done=v.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  S.pool=open.concat(isCol('__done')?[]:done).map(t=>t.id);
   if(!open.length&&!done.length){box.append(el('div',{class:'empty'},S.q?'Nothing matches your search.':S.filter==='done'?'Nothing completed yet.':'All clear. Add a task with the + button.'));return}
   const showL=S.list==='all';
   if(showL&&S.gby!=='none'&&open.length){
@@ -559,19 +583,23 @@ function viewTasks(){
     if(!isCol(ck(k))){if(byTag)ts.forEach(t=>box.append(card(t,true)));else sub(ts,k,false)}})}
   else if(!showL&&open.length)sub(open,S.list,false);
   else open.forEach(t=>box.append(card(t,showL)));
-  if(done.length){box.append(hdr('__done','Completed',done.length,0,done.map(t=>t.id)));
-   if(!isCol('__done'))done.slice(0,S.filter==='done'?999:20).forEach(t=>box.append(card(t,showL)))}};
+  if(!open.length&&S.filter!=='done')box.prepend(el('div',{class:'empty',style:'padding:18px 10px'},'All clear. Add a task with the + button.'));
+  if(done.length){box.append(hdr('__done','🗂 Completed folder',done.length,0,done.map(t=>t.id)));
+   if(!isCol('__done')){const kd=Number(S.cfg.keepDays);
+    box.append(el('div',{class:'hint',style:'margin:6px 2px'},kd>0?'Completed tasks are deleted automatically '+kd+' days after you finish them. Change this in ⚙ Settings. ':'Completed tasks are kept until you delete them. ',
+     el('button',{class:'mini',onclick:()=>confirmSheet('Delete all '+done.length+' completed tasks?','This cannot be undone.',()=>{S.nb=true;done.forEach(t=>removeDoc(t._scope,t.id));S.nb=false;save();scheduleSync();render();flash('Completed tasks cleared')})},'Delete all')));
+    done.slice(0,200).forEach(t=>box.append(card(t,showL)))}}};
  fill();
  const q=el('input',{id:'q',type:'text',placeholder:'Search…',value:S.q,'aria-label':'Search tasks',oninput:e=>{S.q=e.target.value;fill();paintSel()}});
  const qa=el('input',{id:'qa',type:'text',enterkeyhint:'done',autocomplete:'off',placeholder:'Add a task…',value:S.qa,'aria-label':'Quick add task',
   oninput:e=>{S.qa=e.target.value}});
- return el('div',null,chipsRow(),
+ return el('div',null,chipsRow(),nextUp(),
   el('form',{class:'qa',onsubmit:e=>{e.preventDefault();const v=S.qa;S.qa='';if(v.trim()){quickAdd(v);const n=$('#qa');if(n)n.focus()}else render()}},qa,el('button',{class:'btn',type:'submit'},'Add')),
   (()=>{S.qf=S.qf||{hi:false,due:''};const qf=S.qf,keep=e=>e.preventDefault();return el('div',{class:'qchips'},
    el('button',{type:'button',class:'chip'+(qf.hi?' on':''),onmousedown:keep,onclick:()=>{qf.hi=!qf.hi;render()}},'⚑ High'),
    el('button',{type:'button',class:'chip'+(qf.due==='today'?' on':''),onmousedown:keep,onclick:()=>{qf.due=qf.due==='today'?'':'today';render()}},'Today'),
    el('button',{type:'button',class:'chip'+(qf.due==='tomorrow'?' on':''),onmousedown:keep,onclick:()=>{qf.due=qf.due==='tomorrow'?'':'tomorrow';render()}},'Tomorrow'),
-   el('button',{type:'button',class:'chip',onclick:openBulk},'📋 Paste list'),el('button',{type:'button',class:'chip'+(S.selMode?' on':''),onclick:()=>S.selMode?exitSel():enterSel()},'☑ Select'))})(),
+   el('button',{type:'button',class:'chip',onclick:openBulk},'📋 Paste list'),el('button',{type:'button',class:'chip',onclick:()=>editEvent()},'📅 Appointment'),el('button',{type:'button',class:'chip'+(S.selMode?' on':''),onclick:()=>S.selMode?exitSel():enterSel()},'☑ Select'))})(),
   el('div',{class:'tools'},q,el('button',{class:'chip'+(S.showTools?' on':''),onclick:()=>{S.showTools=!S.showTools;render()}},'Filter'+((S.filter!=='open'||S.sort!=='smart'||S.mine||S.tag)?' •':''))),
   S.showTools&&el('div',{class:'tools'},
    el('select',{'aria-label':'Show',onchange:e=>{S.filter=e.target.value;render()}},
@@ -585,31 +613,36 @@ function viewTasks(){
   box)}
 
 /* ---------- calendar view ---------- */
+const calSwitch=()=>el('div',{class:'msub'},[['month','🗓 Month'],['agenda','📖 Agenda']].map(o=>el('button',{class:S.cmode===o[0]?'on':'',onclick:()=>{S.cmode=o[0];render()}},o[1])));
 function viewCal(noChips){
  const first=pd(S.month),title=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
  const off=(first.getDay()+6)%7,start=addDays(S.month,-off);
+ if(!noChips&&S.cmode==='agenda')return el('div',null,chipsRow(),calSwitch(),viewAgenda());
  const by={};visible(true).forEach(t=>{if(t.due)(by[t.due]=by[t.due]||[]).push(t)});
+ const evBy={};eventsIn(start,addDays(start,41)).forEach(x=>(evBy[x.d]=evBy[x.d]||[]).push(x));
  const grid=el('div',{class:'grid'});
  ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(d=>grid.append(el('div',{class:'dow',text:d})));
  for(let i=0;i<42;i++){const ds=addDays(start,i),inM=ds.slice(0,7)===S.month.slice(0,7),ts=(by[ds]||[]).slice().sort(cmp);
-  grid.append(el('button',{class:'day'+(inM?'':' out')+(ds===today()?' today':'')+(ds===S.sel?' sel':''),'aria-label':ds+', '+ts.length+' tasks',onclick:()=>{S.sel=ds;if(!inM)S.month=ds.slice(0,8)+'01';render()}},
+  grid.append(el('button',{class:'day'+(inM?'':' out')+(ds===today()?' today':'')+(ds===S.sel?' sel':''),'aria-label':ds+', '+ts.length+' tasks, '+(evBy[ds]||[]).length+' appointments',onclick:()=>{S.sel=ds;if(!inM)S.month=ds.slice(0,8)+'01';render()}},
    el('b',{text:pd(ds).getDate()}),
-   el('div',{class:'dots'},ts.slice(0,3).map(t=>el('span',{class:'dot p'+(t.pri||2)+(t.done?' d':'')})),ts.length>3&&el('small',{text:'+'+(ts.length-3)}))))}
+   el('div',{class:'dots'},(evBy[ds]||[]).slice(0,2).map(()=>el('span',{class:'dot ev'})),ts.slice(0,3).map(t=>el('span',{class:'dot p'+(t.pri||2)+(t.done?' d':'')})),ts.length>3&&el('small',{text:'+'+(ts.length-3)}))))}
  const dayTasks=(by[S.sel]||[]).slice().sort(cmp);
  const od=S.sel===today()?visible(true).filter(t=>!t.done&&t.due&&t.due<today()).sort(cmp):[];
- S.pool=od.concat(dayTasks).map(t=>t.id);
+ S.pool=od.concat(dayTasks).map(t=>t.id);const dayEv=evBy[S.sel]||[];
  const hd=pd(S.sel).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
- return el('div',null,noChips?null:chipsRow(),
+ return el('div',null,noChips?null:chipsRow(),noChips?null:calSwitch(),
   el('div',{class:'cal'},
    el('div',{class:'calh'},el('button',{'aria-label':'Previous month',onclick:()=>{S.month=addMonths(S.month,-1);render()}},'‹'),
     el('h2',{text:title}),
     el('div',null,el('button',{onclick:()=>{S.month=today().slice(0,8)+'01';S.sel=today();render()}},'Today'),' ',el('button',{'aria-label':'Next month',onclick:()=>{S.month=addMonths(S.month,1);render()}},'›'))),
    grid),
-  el('div',{class:'dayh'},el('h3',{text:hd}),el('button',{class:'mini',onclick:()=>editTask(null,{due:S.sel})},'+ Add')),
+  el('div',{class:'dayh'},el('h3',{text:hd}),el('div',null,el('button',{class:'mini',onclick:()=>editTask(null,{due:S.sel})},'+ Task'),' ',el('button',{class:'mini',onclick:()=>editEvent(null,{date:S.sel})},'+ Appointment'))),
+  dayEv.length>0&&el('div',{class:'sec',text:'Appointments and events'}),dayEv.map(x=>evCard(x,false)),
+  (dayEv.length>0&&(od.length>0||dayTasks.length>0))&&el('div',{class:'sec',text:'Tasks'}),
   od.length>0&&el('div',{class:'sec',text:'Overdue'}),od.map(t=>card(t,true)),
   od.length>0&&dayTasks.length>0&&el('div',{class:'sec',text:'Due this day'}),
   dayTasks.map(t=>card(t,true)),
-  (!dayTasks.length&&!od.length)&&el('div',{class:'empty',text:'Nothing due this day.'}))}
+  (!dayTasks.length&&!od.length&&!dayEv.length)&&el('div',{class:'empty',text:'Nothing planned for this day.'}))}
 
 /* ---------- focus view ---------- */
 const F={mode:'work',mins:{work:25,short:5,long:15},left:1500,total:1500,running:false,end:0,taskId:null,sessions:0,timer:null};
@@ -789,6 +822,8 @@ function openInfo(){
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
 const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ndrop policy if exists \"household access\" on public.together_items;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);\ngrant usage on schema public to anon;\ngrant select, insert, update, delete on public.together_items to anon;";
+const BUILD='Version 10 · 22 Dec 2026';
+async function refreshApp(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
  const url=el('input',{type:'text',value:S.cfg.url||'',placeholder:'https://xxxx.supabase.co',autocapitalize:'off',autocomplete:'off'});
@@ -803,6 +838,9 @@ function openSettings(){
  const applyName=()=>{const n=nm.value.trim();if(n!==(S.cfg.name||'')){S.cfg.name=n;if(n)put('shared',{id:'m_'+S.me,t:'member',name:n});else save()}};
  openSheet(el('div',{class:'help'},el('h2',{text:'Settings'}),
   fld('Your name',nm),
+   fld('Delete completed tasks after',(()=>{const sel=el('select',{'aria-label':'Keep completed tasks',onchange:e=>{S.cfg.keepDays=Number(e.target.value);save();const n=purgeDone();flash(n?n+' old completed tasks deleted':'Saved')}},
+     [[7,'7 days'],[14,'14 days'],[30,'30 days (default)'],[60,'60 days'],[90,'90 days'],[180,'6 months'],[365,'1 year'],[0,'Never']].map(o=>el('option',{value:o[0],selected:Number(S.cfg.keepDays)===o[0]},o[1])));return sel})()),
+   el('p',{class:'hint',text:'Finished tasks wait in the Completed folder on the Tasks tab. Changing this removes anything older right away.'}),
   el('h2',{style:'margin-top:16px',text:'Sync shared lists (optional)'}),
   el('p',null,'Needs a free Supabase project (see SETUP.md in the app folder). Your partner enters the same three values. Private lists never sync.'),
   fld('Project URL',url),fld('Anon or publishable key (starts with eyJ or sb_publishable_)',key),
@@ -814,6 +852,9 @@ function openSettings(){
    el('button',{class:'btn',onclick:()=>{applyName();S.cfg.url=url.value.trim();S.cfg.key=key.value.trim();S.cfg.space=sp.value.trim();S.cfg.pspace=psp.value.trim();if(S.cfg.pspace)S.priv.forEach(x=>{if(!x.u)x.u=Date.now();S.dirty.add(x.id)});if(!S.cfg.since)S.cfg.since=Date.now();S.sync='off';save();closeSheet();render();if(syncOn()){flash('Syncing…');sync()}else flash('Saved')}},'Save'),
    syncOn()&&el('button',{class:'btn danger',onclick:()=>{S.cfg.url='';S.cfg.key='';S.cfg.space='';S.cfg.pspace='';S.cfg.since=0;S.sync='off';save();closeSheet();render();flash('Sync turned off')}},'Disconnect')),
   el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'btn ghost',onclick:openPhoneSetup},'📱 Set up another device (link or QR)')),
+  el('h2',{style:'margin-top:18px',text:'This app'}),
+  el('p',{class:'hint',text:BUILD+'. Includes: list groups, select and bulk edit, sections and tags, Money tab, Completed folder, appointments and reminders.'}),
+  el('div',{class:'btns',style:'margin-top:0'},el('button',{class:'btn ghost',onclick:refreshApp},'🔄 Refresh app (load the latest version)')),
   el('h2',{style:'margin-top:18px',text:'Backup'}),
   el('div',{class:'btns',style:'margin-top:0'},
    el('button',{class:'btn ghost',onclick:()=>{const t=JSON.stringify({app:'together',saved:new Date().toISOString(),shared:S.shared,priv:S.priv});
@@ -827,9 +868,63 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();else if(S.selMode)exitSel();return}
  const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||!$('#sheet').hidden)return;
  if(e.key==='n'){e.preventDefault();editTask(null,S.tab==='cal'?{due:S.sel}:null)}
+ else if(e.key==='e'){e.preventDefault();editEvent(null,S.tab==='cal'?{date:S.sel}:null)}
  else if(e.key==='a'||e.key==='/'){e.preventDefault();if(S.tab!=='tasks'){S.tab='tasks';render()}const n=$(e.key==='a'?'#qa':'#q');if(n)n.focus()}
  else if('12345'.includes(e.key)&&e.key){S.tab=['tasks','cal','money','focus','stats'][Number(e.key)-1];render()}});
 try{window.matchMedia('(min-width:960px)').addEventListener('change',()=>render())}catch(e){}
+
+/* ---------- appointments and special events ---------- */
+const ETYPES=[['appt','📅','Appointment'],['event','🎉','Special event'],['bday','🎂','Birthday or anniversary'],['biz','💼','Business meeting'],['trip','✈️','Travel']];
+const REMS=[[-1,'No reminder'],[0,'At the time'],[10,'10 minutes before'],[30,'30 minutes before'],[60,'1 hour before'],[1440,'1 day before'],[2880,'2 days before']];
+const etIcon=e=>(ETYPES.find(x=>x[0]===e.type)||ETYPES[0])[1];
+function occ(e,from,to){const out=[];if(!e.date)return out;
+ if(!e.rep||e.rep==='none'){const end=e.endDate&&e.endDate>e.date?e.endDate:e.date;let d=e.date;for(let i=0;i<60&&d<=end;i++){if(d>=from&&d<=to)out.push(d);d=addDays(d,1)}return out}
+ for(let k=0;k<2000;k++){const d=e.rep==='weekly'?addDays(e.date,7*k):e.rep==='monthly'?addMonths(e.date,k):addMonths(e.date,12*k);if(d>to)break;if(d>=from)out.push(d)}return out}
+function eventsIn(from,to){const r=[];docs('evt').forEach(e=>occ(e,from,to).forEach(d=>r.push({e:e,d:d})));
+ return r.sort((a,b)=>a.d.localeCompare(b.d)||(a.e.time||'').localeCompare(b.e.time||'')||a.e.title.localeCompare(b.e.title))}
+function evWhen(e,d){const sp=e.endDate&&e.endDate>e.date&&(!e.rep||e.rep==='none');
+ if(!e.time)return sp?'Day '+(diff(d,e.date)+1)+'/'+(diff(e.endDate,e.date)+1):'All day';return e.time+(e.end?' – '+e.end:'')}
+function evCard(x,showDate){const e=x.e,d=x.d,past=d<today()||(d===today()&&(e.end||e.time)&&(e.end||e.time)<nowHM());
+ return el('div',{class:'evc'+(past?' past':''),onclick:()=>editEvent(e)},
+  el('div',{class:'tm'},e.time?e.time:'All day',e.time&&e.end&&el('small',{text:'to '+e.end}),showDate&&el('small',{text:d===today()?'Today':d===addDays(today(),1)?'Tomorrow':pd(d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})})),
+  el('div',{class:'tb2'},el('div',{class:'tt',text:etIcon(e)+' '+e.title}),
+   el('div',{class:'meta'},e.place&&el('span',{class:'tag plain',text:'📍 '+e.place}),(e.endDate&&e.endDate>e.date&&(!e.rep||e.rep==='none'))&&el('span',{class:'tag plain',text:evWhen(e,d)}),(e.rep&&e.rep!=='none')&&el('span',{class:'tag plain',text:'🔁 '+e.rep}),e._scope==='priv'&&el('span',{class:'tag plain',text:'🔒 Private'}),e.notes&&el('span',{class:'tag plain',text:'📝'}))))}
+function nextUp(){const l=eventsIn(today(),addDays(today(),21)).filter(x=>x.d>today()||!(x.e.time&&(x.e.end||x.e.time)<nowHM())).slice(0,4);if(!l.length)return null;
+ return el('div',{class:'nextup'},el('h3',null,el('span',{text:'📖 Next up'}),el('span',{style:'text-transform:none;letter-spacing:0;color:var(--acc);cursor:pointer',onclick:()=>{S.tab='cal';S.cmode='agenda';render()}},'Agenda ›')),
+  l.map(x=>el('div',{class:'nr',onclick:()=>editEvent(x.e)},el('span',{class:'nd',text:(x.d===today()?'Today':x.d===addDays(today(),1)?'Tomorrow':pd(x.d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))+(x.e.time?' '+x.e.time:'')}),el('span',{class:'nt',text:etIcon(x.e)+' '+x.e.title+(x.e.place?' · '+x.e.place:'')}))))}
+function viewAgenda(){const showPast=!!S.agPast,from=showPast?addDays(today(),-60):today(),to=addDays(today(),showPast?60:180);
+ const l=eventsIn(from,to),out=[];let last='';
+ l.forEach(x=>{if(x.d!==last){last=x.d;const n=diff(x.d,today());out.push(el('div',{class:'sec',text:(n===0?'Today · ':n===1?'Tomorrow · ':'')+pd(x.d).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}))}out.push(evCard(x,false))});
+ return el('div',null,el('div',{class:'mact'},el('button',{class:'btn',onclick:()=>editEvent(null,{date:S.sel})},'+ New appointment'),el('button',{class:'btn ghost',onclick:()=>{S.agPast=!S.agPast;render()}},S.agPast?'Hide past':'Show past 60 days')),
+  !l.length&&el('div',{class:'empty',text:'Nothing booked in the next 6 months. Add an appointment or special event.'}),out)}
+function editEvent(e,preset){
+ const d=e?Object.assign({},e):Object.assign({t:'evt',id:'e_'+uid(),title:'',type:'appt',date:today(),endDate:'',time:'',end:'',place:'',notes:'',rep:'none',remind:60,by:S.me,created:Date.now()},preset||{});delete d._scope;
+ const ti=el('input',{type:'text',value:d.title,placeholder:'e.g. Dentist, Dress fitting, Meet the photographer'});
+ const ty=el('select',{'aria-label':'Type',onchange:x=>{d.type=x.target.value;if(d.type==='bday'&&!e){rp.value=d.rep='yearly'}}},ETYPES.map(o=>el('option',{value:o[0],selected:d.type===o[0]},o[1]+' '+o[2])));
+ const dt=el('input',{type:'date',value:d.date}),ed=el('input',{type:'date',value:d.endDate||'','aria-label':'Until'}),tm=el('input',{type:'time',value:d.time||'','aria-label':'Start time'}),en=el('input',{type:'time',value:d.end||'','aria-label':'End time'});
+ const pl=el('input',{type:'text',value:d.place||'',placeholder:'Where?'}),nt=el('textarea',{placeholder:'Notes, who to bring, what to remember'},d.notes||'');
+ const rp=el('select',{'aria-label':'Repeat'},[['none','Does not repeat'],['weekly','Every week'],['monthly','Every month'],['yearly','Every year']].map(o=>el('option',{value:o[0],selected:(d.rep||'none')===o[0]},o[1])));
+ const rm=el('select',{'aria-label':'Reminder'},REMS.map(o=>el('option',{value:o[0],selected:Number(d.remind)===o[0]},o[1])));
+ const sc=scopeSel();
+ const go=()=>{const v=ti.value.trim();if(!v){ti.focus();flash('Give it a title');return}if(!dt.value){flash('Pick a date');return}
+  d.title=v;d.type=ty.value;d.date=dt.value;d.endDate=ed.value&&ed.value>dt.value?ed.value:'';d.time=tm.value;d.end=tm.value?en.value:'';d.place=pl.value.trim();d.notes=nt.value.trim();d.rep=rp.value;d.remind=Number(rm.value);
+  closeSheet();mput(d,e?e._scope:sc.value);flash(e?'Saved':'Added to your appointment book')};
+ openSheet(el('div',null,el('h2',{text:e?'Edit appointment':'New appointment'}),fld('What',ti),fld('Type',ty),
+  el('div',{class:'row'},fld('Date',dt),fld('Until (multi-day, optional)',ed)),
+  el('div',{class:'row'},fld('Starts (blank = all day)',tm),fld('Ends',en)),
+  fld('Place',pl),el('div',{class:'row'},fld('Repeat',rp),fld('Remind me',rm)),fld('Notes',nt),
+  e?el('p',{class:'hint',text:(e._scope==='priv'?'🔒 Private to you':'👥 Shared with your partner')+(d.rep!=='none'?' · edits apply to every repeat':'')}):fld('Who sees it',sc),
+  el('div',{class:'btns sticky'},e&&el('button',{class:'btn danger',onclick:()=>{closeSheet();mdel(e);flash('Deleted')}},'Delete'),el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:go},'Save'))));
+ if(!e)setTimeout(()=>ti.focus(),50)}
+function addMenu(date){openSheet(el('div',null,el('h2',{text:'Add to '+(date?pd(date).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}):'Together')}),
+  el('div',{class:'btns',style:'flex-direction:column'},el('button',{class:'btn',onclick:()=>{closeSheet();editTask(null,date?{due:date}:null)}},'✅ New task'),el('button',{class:'btn ghost',onclick:()=>{closeSheet();editEvent(null,date?{date:date}:null)}},'📅 New appointment or event'))))}
+function checkReminders(){const now=Date.now(),t0=today();
+ docs('evt').forEach(e=>{if(e.remind==null||e.remind<0)return;
+  occ(e,addDays(t0,-1),addDays(t0,3)).forEach(d=>{const st=new Date(d+'T'+(e.time||'09:00')+':00').getTime(),at=st-e.remind*6e4,key=e.id+'|'+d;
+   if(now>=at&&now<st+72e5&&!S.fired[key]){S.fired[key]=now;if((e.u||0)>at+6e4)return;
+    const txt='⏰ '+e.title+' · '+(d===t0?'today':d===addDays(t0,1)?'tomorrow':pd(d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))+(e.time?' '+e.time:'')+(e.place?' · '+e.place:'');
+    if(!document.hidden)flash(txt,null,9000);if(S.cfg.notify)sysNotify('Together',txt)}})});
+ Object.keys(S.fired).forEach(k=>{if(now-S.fired[k]>6048e5)delete S.fired[k]});save()}
 
 /* ---------- money: event budgets, bank accounts, monthly view ---------- */
 const docs=type=>{const f=(a,sc)=>a.filter(x=>x.t===type).map(x=>Object.assign({},x,{_scope:sc}));return f(S.shared,'shared').concat(f(S.priv,'priv'))};
@@ -999,18 +1094,20 @@ function render(){
  if(aid){const n=$('#'+aid);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
 }
 document.querySelectorAll('#nav button').forEach(x=>x.addEventListener('click',()=>{S.tab=x.dataset.t;render();window.scrollTo(0,0)}));
-$('#fab').addEventListener('click',()=>editTask(null,S.tab==='cal'?{due:S.sel}:null));
+$('#fab').addEventListener('click',()=>S.tab==='cal'?addMenu(S.sel):editTask(null,null));
 $('#infoBtn').addEventListener('click',openInfo);
 $('#setBtn').addEventListener('click',openSettings);
 $('#bellBtn').addEventListener('click',openActivity);
-$('#newBtn').addEventListener('click',()=>editTask(null,S.tab==='cal'?{due:S.sel}:null));
+$('#newBtn').addEventListener('click',()=>S.tab==='cal'?addMenu(S.sel):editTask(null,null));
 
 /* ---------- start ---------- */
-load();render();paintBell();readSetup();
+load();purgeDone();render();checkReminders();paintBell();readSetup();
 if(syncOn())sync();
 setInterval(()=>{if(syncOn()&&!document.hidden)sync()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncOn())sync()});
 window.addEventListener('online',()=>{if(syncOn())sync()});
+setInterval(()=>{if(!document.hidden)purgeDone()},3600000);
+setInterval(checkReminders,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReminders()});
 setInterval(()=>{if(!document.hidden&&!F.running&&$('#sheet').hidden&&document.activeElement.tagName!=='INPUT')render()},60000);
 try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 })();
