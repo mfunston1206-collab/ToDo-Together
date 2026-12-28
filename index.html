@@ -708,8 +708,13 @@ function editTask(t,preset){
  const mkSel=()=>{const s=el('select',{'aria-label':'List',onchange:e=>{d.list=e.target.value;asg.hidden=scopeOf(d.list)!=='shared';refSec()}});
   [['Shared (you both see these)','shared'],['Private (only you)','priv']].forEach(g=>{const ls=LISTS.filter(l=>l.scope===g[1]&&(!l.hidden||l.id===d.list));
    if(ls.length)s.append(el('optgroup',{label:g[0]},ls.map(l=>el('option',{value:l.id,selected:l.id===d.list},l.icon+' '+l.name))))});return s};
- const secList=el('datalist',{id:'seclist'});const refSec=()=>secList.replaceChildren(...sectionsOf(d.list).map(x=>el('option',{value:x})));refSec();
- const secIn=el('input',{type:'text',value:d.sec,list:'seclist',placeholder:'e.g. Family, Venue, Admin','aria-label':'Section',oninput:e=>{d.sec=e.target.value.trim()}});
+ const secIn=el('input',{type:'text',value:d.sec,placeholder:'e.g. Family, Venue, Admin','aria-label':'Section',style:'flex:1;min-width:0',oninput:e=>{d.sec=e.target.value.trim();paintSecs()}});
+ const secPick=el('div',{style:'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px'});secPick.hidden=true;
+ const secBtn=el('button',{type:'button',class:'mini','aria-label':'Choose an existing section',style:'flex:0 0 auto;min-width:44px;font-size:16px',onclick:()=>{secPick.hidden=!secPick.hidden;paintSecs()}},'▾');
+ const paintSecs=()=>{const all=sectionsOf(d.list);secBtn.hidden=!all.length;if(!all.length)secPick.hidden=true;
+  secPick.replaceChildren(...all.map(x=>el('button',{type:'button',class:'mini'+(x===d.sec?' on':''),style:x===d.sec?'font-weight:700;outline:2px solid currentColor':'',onclick:()=>{d.sec=x;secIn.value=x;secPick.hidden=true;paintSecs()}},x)),
+   el('button',{type:'button',class:'mini',onclick:()=>{d.sec='';secIn.value='';secPick.hidden=true;paintSecs()}},'✕ No section'))};
+ const refSec=paintSecs;paintSecs();
  const tagIn=el('input',{type:'text',value:d.tags.join(', '),placeholder:'family, urgent','aria-label':'Tags'});
  const priSeg=el('div',{class:'seg'});
  const paintPri=()=>{priSeg.replaceChildren(...[3,2,1].map(p=>el('button',{type:'button',class:'s'+p+(d.pri===p?' on':''),onclick:()=>{d.pri=p;paintPri()}},PRI[p])))};paintPri();
@@ -737,7 +742,7 @@ function editTask(t,preset){
  openSheet(el('div',null,el('h2',{text:t?'Edit task':'New task'}),
   fld('Title',title),
   el('div',{class:'row'},fld('List',mkSel()),fld('Repeat',rep)),
-  el('div',{class:'row'},fld('Section (heading in the list)',el('div',null,secIn,secList)),fld('Tags',tagIn)),
+  el('div',{class:'row'},fld('Section (heading in the list)',el('div',null,el('div',{style:'display:flex;gap:6px'},secIn,secBtn),secPick)),fld('Tags',tagIn)),
   fld('Priority',priSeg),
   fld('Price tag (money coming in or going out)',el('div',null,dirSeg,el('div',{style:'height:8px'}),amtRow)),
   el('div',{class:'row'},fld('Due date',due),fld('Time (optional)',tm)),
@@ -822,7 +827,7 @@ function openInfo(){
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
 const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ndrop policy if exists \"household access\" on public.together_items;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);\ngrant usage on schema public to anon;\ngrant select, insert, update, delete on public.together_items to anon;";
-const BUILD='Version 10 · 22 Dec 2026';
+const BUILD='Version 12 · 28 Dec 2026';
 async function refreshApp(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
@@ -853,7 +858,7 @@ function openSettings(){
    syncOn()&&el('button',{class:'btn danger',onclick:()=>{S.cfg.url='';S.cfg.key='';S.cfg.space='';S.cfg.pspace='';S.cfg.since=0;S.sync='off';save();closeSheet();render();flash('Sync turned off')}},'Disconnect')),
   el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'btn ghost',onclick:openPhoneSetup},'📱 Set up another device (link or QR)')),
   el('h2',{style:'margin-top:18px',text:'This app'}),
-  el('p',{class:'hint',text:BUILD+'. Includes: list groups, select and bulk edit, sections and tags, Money tab, Completed folder, appointments and reminders.'}),
+  el('p',{class:'hint',text:BUILD+'. Includes: list groups, select and bulk edit, sections and tags, Money tab, Completed folder, appointments with Google Calendar export, and home screen shortcuts.'}),
   el('div',{class:'btns',style:'margin-top:0'},el('button',{class:'btn ghost',onclick:refreshApp},'🔄 Refresh app (load the latest version)')),
   el('h2',{style:'margin-top:18px',text:'Backup'}),
   el('div',{class:'btns',style:'margin-top:0'},
@@ -872,6 +877,28 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='a'||e.key==='/'){e.preventDefault();if(S.tab!=='tasks'){S.tab='tasks';render()}const n=$(e.key==='a'?'#qa':'#q');if(n)n.focus()}
  else if('12345'.includes(e.key)&&e.key){S.tab=['tasks','cal','money','focus','stats'][Number(e.key)-1];render()}});
 try{window.matchMedia('(min-width:960px)').addEventListener('change',()=>render())}catch(e){}
+
+/* ---------- calendar export ---------- */
+const hm2=d=>String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'00';
+const spanEnd=e=>(e.endDate&&e.endDate>e.date&&(!e.rep||e.rep==='none'))?e.endDate:e.date;
+function evStamps(e){const nd=x=>x.replace(/-/g,'');
+ if(!e.time)return{a:nd(e.date),b:nd(addDays(spanEnd(e),1)),allday:true};
+ const st=new Date(e.date+'T'+e.time+':00'),en=e.end?new Date(spanEnd(e)+'T'+e.end+':00'):new Date(st.getTime()+36e5);
+ return{a:nd(ymd(st))+'T'+hm2(st),b:nd(ymd(en))+'T'+hm2(en),allday:false}}
+function gcalUrl(e){const t=evStamps(e),RR={weekly:'WEEKLY',monthly:'MONTHLY',yearly:'YEARLY'},q=encodeURIComponent;let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(x){}
+ return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+q(e.title)+'&dates='+t.a+'/'+t.b+(tz&&!t.allday?'&ctz='+q(tz):'')+'&details='+q(e.notes||'')+'&location='+q(e.place||'')+(RR[e.rep]?'&recur='+q('RRULE:FREQ='+RR[e.rep]):'')}
+function icsText(list){const esc=x=>String(x||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;'),RR={weekly:'WEEKLY',monthly:'MONTHLY',yearly:'YEARLY'};
+ const n=new Date(),stamp=ymd(n).replace(/-/g,'')+'T'+hm2(n),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Together//Appointments//EN','CALSCALE:GREGORIAN'];
+ list.forEach(e=>{const t=evStamps(e);L.push('BEGIN:VEVENT','UID:'+e.id+'@together','DTSTAMP:'+stamp,t.allday?'DTSTART;VALUE=DATE:'+t.a:'DTSTART:'+t.a,t.allday?'DTEND;VALUE=DATE:'+t.b:'DTEND:'+t.b,'SUMMARY:'+esc(etIcon(e)+' '+e.title));
+  if(e.place)L.push('LOCATION:'+esc(e.place));if(e.notes)L.push('DESCRIPTION:'+esc(e.notes));if(RR[e.rep])L.push('RRULE:FREQ='+RR[e.rep]);
+  if(e.remind!=null&&e.remind>=0)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc(e.title),'TRIGGER:'+(e.remind===0?'PT0M':'-PT'+e.remind+'M'),'END:VALARM');L.push('END:VEVENT')});
+ L.push('END:VCALENDAR');return L.join('\r\n')}
+function downloadIcs(name,list){if(!list.length){flash('No appointments to export');return}
+ const u=URL.createObjectURL(new Blob([icsText(list)],{type:'text/calendar'}));const a=el('a',{href:u,download:name.replace(/[^\p{L}\d _-]/gu,'')+'.ics'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);flash('Calendar file saved. Open it to add to Google Calendar.',null,7000)}
+function handleHash(){const h=location.hash;if(!/^#(new|appt|cal|money|tasks)$/.test(h))return;
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ if(h==='#cal'){S.tab='cal';render()}else if(h==='#money'){S.tab='money';render()}else if(h==='#tasks'){S.tab='tasks';render()}
+ else if(h==='#appt')editEvent(null,null);else editTask(null,null)}
 
 /* ---------- appointments and special events ---------- */
 const ETYPES=[['appt','📅','Appointment'],['event','🎉','Special event'],['bday','🎂','Birthday or anniversary'],['biz','💼','Business meeting'],['trip','✈️','Travel']];
@@ -896,6 +923,7 @@ function viewAgenda(){const showPast=!!S.agPast,from=showPast?addDays(today(),-6
  const l=eventsIn(from,to),out=[];let last='';
  l.forEach(x=>{if(x.d!==last){last=x.d;const n=diff(x.d,today());out.push(el('div',{class:'sec',text:(n===0?'Today · ':n===1?'Tomorrow · ':'')+pd(x.d).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}))}out.push(evCard(x,false))});
  return el('div',null,el('div',{class:'mact'},el('button',{class:'btn',onclick:()=>editEvent(null,{date:S.sel})},'+ New appointment'),el('button',{class:'btn ghost',onclick:()=>{S.agPast=!S.agPast;render()}},S.agPast?'Hide past':'Show past 60 days')),
+  el('div',{class:'mact',style:'margin-top:0'},el('button',{class:'btn ghost',onclick:()=>downloadIcs('Together appointments',docs('evt'))},'📆 Export all to a calendar file (.ics)')),
   !l.length&&el('div',{class:'empty',text:'Nothing booked in the next 6 months. Add an appointment or special event.'}),out)}
 function editEvent(e,preset){
  const d=e?Object.assign({},e):Object.assign({t:'evt',id:'e_'+uid(),title:'',type:'appt',date:today(),endDate:'',time:'',end:'',place:'',notes:'',rep:'none',remind:60,by:S.me,created:Date.now()},preset||{});delete d._scope;
@@ -914,6 +942,7 @@ function editEvent(e,preset){
   el('div',{class:'row'},fld('Starts (blank = all day)',tm),fld('Ends',en)),
   fld('Place',pl),el('div',{class:'row'},fld('Repeat',rp),fld('Remind me',rm)),fld('Notes',nt),
   e?el('p',{class:'hint',text:(e._scope==='priv'?'🔒 Private to you':'👥 Shared with your partner')+(d.rep!=='none'?' · edits apply to every repeat':'')}):fld('Who sees it',sc),
+  e&&el('div',{class:'btns',style:'margin-top:0'},el('a',{class:'btn ghost',href:gcalUrl(e),target:'_blank',rel:'noopener',style:'text-decoration:none;text-align:center'},'📆 Add to Google Calendar'),el('button',{type:'button',class:'btn ghost',onclick:()=>downloadIcs(e.title,[e])},'⬇ .ics file')),
   el('div',{class:'btns sticky'},e&&el('button',{class:'btn danger',onclick:()=>{closeSheet();mdel(e);flash('Deleted')}},'Delete'),el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:go},'Save'))));
  if(!e)setTimeout(()=>ti.focus(),50)}
 function addMenu(date){openSheet(el('div',null,el('h2',{text:'Add to '+(date?pd(date).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}):'Together')}),
@@ -1101,7 +1130,7 @@ $('#bellBtn').addEventListener('click',openActivity);
 $('#newBtn').addEventListener('click',()=>S.tab==='cal'?addMenu(S.sel):editTask(null,null));
 
 /* ---------- start ---------- */
-load();purgeDone();render();checkReminders();paintBell();readSetup();
+load();purgeDone();render();checkReminders();paintBell();readSetup();handleHash();window.addEventListener('hashchange',handleHash);
 if(syncOn())sync();
 setInterval(()=>{if(syncOn()&&!document.hidden)sync()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncOn())sync()});
