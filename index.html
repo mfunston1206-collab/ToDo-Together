@@ -111,6 +111,7 @@ nav button.on{color:var(--acc);font-weight:600}
 .tag.soon{background:color-mix(in srgb,var(--md) 18%,transparent);color:var(--md)}
 .tag.hi{background:color-mix(in srgb,var(--hi) 16%,transparent);color:var(--hi)}
 .tag.lo{background:color-mix(in srgb,var(--lo) 18%,transparent);color:var(--lo)}
+.subp{margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:10px}.subp .sp{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:15px}.subp .sp.d span{text-decoration:line-through;color:var(--mute)}.subp .sp input{width:20px;height:20px;flex:0 0 auto}.subp>input[type=text]{margin-top:6px;width:100%}.tag.bt{border:0;cursor:pointer;font-family:inherit}
 .tag.plain{background:var(--bg);color:var(--mute)}
 .empty{text-align:center;color:var(--mute);padding:36px 10px}
 .sec{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);margin:16px 2px 2px}
@@ -531,10 +532,18 @@ function card(t,showList){
     showList&&el('span',{class:'tag plain',text:L.icon+' '+L.name+(L.scope==='priv'?' 🔒':'')}),
     (t._scope==='shared'&&t.assignee)&&el('span',{class:'tag plain',text:'👤 '+nameOf(t.assignee)}),
     (t.rep&&t.rep!=='none')&&el('span',{class:'tag plain',text:'🔁 '+t.rep}),
-    (t.sub&&t.sub.length>0)&&el('span',{class:'tag plain',text:'☑ '+sd+'/'+t.sub.length}),
+    (t.sub&&t.sub.length>0)&&el('button',{type:'button',class:'tag plain bt','aria-expanded':String(!!S.col['x:'+t.id]),onclick:e=>{e.stopPropagation();if(S.selMode)return;S.col['x:'+t.id]=!S.col['x:'+t.id];save();render()}},(S.col['x:'+t.id]?'▾ ':'▸ ')+'☑ '+sd+'/'+t.sub.length),
     (t.tags||[]).map(g=>el('span',{class:'tag plain',text:'#'+g})),
     (t.done&&t.doneAt)&&el('span',{class:'tag plain',text:'✓ '+doneAgo(t)}),
-    t.notes&&el('span',{class:'tag plain',text:'📝'}))))}
+    t.notes&&el('span',{class:'tag plain',text:'📝'})),
+   (S.col['x:'+t.id]&&!S.selMode)&&subPanel(t)))}
+function subPanel(t){
+ const setSub=sub=>saveTask(Object.assign({},t,{sub}));
+ const box=el('div',{class:'subp',onclick:e=>e.stopPropagation(),onpointerdown:e=>e.stopPropagation()});
+ (t.sub||[]).forEach((x,i)=>box.append(el('label',{class:'sp'+(x.d?' d':'')},
+  el('input',{type:'checkbox',checked:!!x.d,onchange:e=>{const n=(t.sub||[]).map((y,j)=>j===i?{t:y.t,d:e.target.checked}:y);setSub(n)}}),el('span',{text:x.t}))));
+ const inp=el('input',{type:'text',placeholder:'＋ Add an item and press Enter','aria-label':'Add checklist item',onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const v=inp.value.trim();if(!v)return;setSub((t.sub||[]).concat([{t:v,d:false}]))}}});
+ box.append(inp);return box}
 function chipsRow(){
  const tasks=allTasks().filter(t=>!t.done);
  const row=el('div',{class:'chips'},
@@ -735,7 +744,7 @@ function editTask(t,preset){
    el('input',{type:'checkbox',checked:s.d,onchange:e=>{s.d=e.target.checked}}),
    el('input',{type:'text',value:s.t,oninput:e=>{s.t=e.target.value}}),
    el('button',{type:'button',class:'mini','aria-label':'Remove step',onclick:()=>{d.sub.splice(i,1);paintSub()}},'✕'))))};paintSub();
- const subIn=el('input',{type:'text',placeholder:'Add a step and press Enter',onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const v=subIn.value.trim();if(v){d.sub.push({t:v,d:false});subIn.value='';paintSub()}}}});
+ const subIn=el('input',{type:'text',placeholder:'Add an item and press Enter (or paste a whole list)',onpaste:e=>{const tx=(e.clipboardData||window.clipboardData).getData('text');if(/\n/.test(tx.trim())){e.preventDefault();tx.split(/\n+/).map(x=>x.replace(/^[\s\-•*☐□\d.)]+/,'').trim()).filter(Boolean).forEach(x=>d.sub.push({t:x,d:false}));paintSub()}},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const v=subIn.value.trim();if(v){d.sub.push({t:v,d:false});subIn.value='';paintSub()}}}});
  const save=()=>{const v=title.value.trim();if(!v){title.focus();flash('Give the task a title');return}
   d.title=v;d.sub=d.sub.filter(s=>s.t.trim());const lv=subIn.value.trim();if(lv)d.sub.push({t:lv,d:false});
   d.tags=[...new Set(tagIn.value.split(/[,\s]+/).map(x=>x.replace(/^#/,'').toLowerCase()).filter(Boolean))];if(scopeOf(d.list)!=='shared')d.assignee='';if(!(d.amt>0))d.dir='';if(d.dir)lastCur=d.cur;closeSheet();saveTask(d,oldScope)};
@@ -747,7 +756,7 @@ function editTask(t,preset){
   fld('Price tag (money coming in or going out)',el('div',null,dirSeg,el('div',{style:'height:8px'}),amtRow)),
   el('div',{class:'row'},fld('Due date',due),fld('Time (optional)',tm)),
   el('div',{class:'fld'},el('button',{type:'button',class:'mini',onclick:()=>setDue(0)},'Today'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(1)},'Tomorrow'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(7)},'Next week'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(null)},'No date')),
-  asg,fld('Steps',el('div',null,subBox,subIn)),fld('Notes',notes),
+  asg,fld('Checklist items (tick them off inside the task)',el('div',null,subBox,subIn)),fld('Notes',notes),
   el('div',{class:'btns sticky'},t&&el('button',{class:'btn danger',onclick:()=>{const snap=clean(t);closeSheet();removeDoc(oldScope,d.id);render();flash('Task deleted',()=>saveTask(snap))}},'Delete'),
    el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:save},'Save'))));
  setTimeout(()=>{if(!t)title.focus()},50)}
@@ -827,7 +836,7 @@ function openInfo(){
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
 const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ndrop policy if exists \"household access\" on public.together_items;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);\ngrant usage on schema public to anon;\ngrant select, insert, update, delete on public.together_items to anon;";
-const BUILD='Version 12 · 28 Dec 2026';
+const BUILD='Version 13 · 1 Jan 2027';
 async function refreshApp(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
