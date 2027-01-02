@@ -613,7 +613,7 @@ function viewTasks(){
    el('button',{type:'button',class:'chip'+(qf.hi?' on':''),onmousedown:keep,onclick:()=>{qf.hi=!qf.hi;render()}},'⚑ High'),
    el('button',{type:'button',class:'chip'+(qf.due==='today'?' on':''),onmousedown:keep,onclick:()=>{qf.due=qf.due==='today'?'':'today';render()}},'Today'),
    el('button',{type:'button',class:'chip'+(qf.due==='tomorrow'?' on':''),onmousedown:keep,onclick:()=>{qf.due=qf.due==='tomorrow'?'':'tomorrow';render()}},'Tomorrow'),
-   el('button',{type:'button',class:'chip',onclick:openBulk},'📋 Paste list'),el('button',{type:'button',class:'chip',onclick:()=>editEvent()},'📅 Appointment'),el('button',{type:'button',class:'chip'+(S.selMode?' on':''),onclick:()=>S.selMode?exitSel():enterSel()},'☑ Select'))})(),
+   el('button',{type:'button',class:'chip',onclick:()=>openBulk()},'📋 Paste list'),el('button',{type:'button',class:'chip',onclick:()=>openTransfer()},'⇅ Import / export'),el('button',{type:'button',class:'chip',onclick:()=>editEvent()},'📅 Appointment'),el('button',{type:'button',class:'chip'+(S.selMode?' on':''),onclick:()=>S.selMode?exitSel():enterSel()},'☑ Select'))})(),
   el('div',{class:'tools'},q,el('button',{class:'chip'+(S.showTools?' on':''),onclick:()=>{S.showTools=!S.showTools;render()}},'Filter'+((S.filter!=='open'||S.sort!=='smart'||S.mine||S.tag)?' •':''))),
   S.showTools&&el('div',{class:'tools'},
    el('select',{'aria-label':'Show',onchange:e=>{S.filter=e.target.value;render()}},
@@ -788,6 +788,7 @@ function openLists(focusNew){
    el('div',{class:'seg'},[1,2,3].map(p=>el('button',{class:'s'+p+(l.lp===p?' on':''),onclick:()=>{saveList(l,{lp:p});openLists()}},p===3?'High':p===2?'Normal':'Low'))),
    el('div',{class:'btns',style:'margin-top:8px'},
     el('button',{class:'btn ghost',onclick:()=>{saveList(l,{hidden:!l.hidden});openLists()}},l.hidden?'Show tab':'Hide tab'),
+    el('button',{class:'btn ghost',onclick:()=>openTransfer(l.id)},'Export'),
     l.custom&&el('button',{class:'btn danger',onclick:()=>{if(counts(l)){flash('Move or delete its tasks first, or hide the tab');return}removeDoc(l.scope,'l_'+l.id);if(S.list===l.id)S.list='all';render();openLists()}},'Delete')))),
   el('h2',{style:'margin-top:18px',text:'Add a list'}),
   el('div',{class:'row',style:'grid-template-columns:70px 1fr'},ic,nm),el('div',{style:'height:8px'}),
@@ -796,18 +797,77 @@ function openLists(focusNew){
    const lid='c'+uid();S.list=lid;put(sc.value,{id:'l_'+lid,t:'list',lid:lid,name:n,icon:ic.value.trim()||'📋',lp:Number(pr.value),hidden:false,custom:true,scope:sc.value});closeSheet();flash('List added')}},'Add list'))));
  if(focusNew)setTimeout(()=>{try{nm.scrollIntoView({block:'center'});nm.focus()}catch(e){}},80)}
 
-function openBulk(){
- const ta=el('textarea',{placeholder:'One task per line.\nStart a line with ## to make a section heading, e.g. ## Family. Add #tags anywhere. End a line with ! for high priority. Add a date at the end like 2027-01-09 or 2027-01-09 15:30, or use today or tomorrow. Money: -5tr VND to pay, +200 USD to receive.',style:'min-height:200px'});
+function openBulk(prefill){
+ const ta=el('textarea',{placeholder:'One task per line.\nStart a line with ## to make a section heading, e.g. ## Family. Indent a line under a task to make it a checklist item inside that task (add x3 for a number). Add #tags anywhere. End a line with ! for high priority. Add a date at the end like 2027-01-09 or 2027-01-09 15:30, or use today or tomorrow. Money: -5tr VND to pay, +200 USD to receive.',style:'min-height:200px'});
+ if(prefill)ta.value=prefill;
  const sel=el('select',{'aria-label':'List'});
  [['Shared','shared'],['Private','priv']].forEach(g=>{const ls=LISTS.filter(l=>l.scope===g[1]&&!l.hidden);if(ls.length)sel.append(el('optgroup',{label:g[0]},ls.map(l=>el('option',{value:l.id,selected:l.id===(S.list!=='all'?S.list:'together')},l.icon+' '+l.name))))});
- const go=()=>{let sec='';const items=[];ta.value.split('\n').forEach(raw=>{const hm=raw.match(/^\s*#{1,3}\s+(.+?)\s*$/);if(hm){sec=hm[1];return}const ln=raw.replace(/^\s*(?:[-*•]|\d+[.)]|\[[ xX]?\])\s+/,'').trim();if(ln)items.push([ln,sec])});
+ const go=()=>{let sec='';const items=[];
+  ta.value.split('\n').forEach(raw=>{const hm=raw.match(/^\s*#{1,3}\s+(.+?)\s*$/);if(hm){sec=hm[1];return}
+   const sub=/^(?:\s{2,}|\t)\S/.test(raw)&&items.length;let ln=raw.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,'').trim();let done=false;const dm=ln.match(/^\[([ xX]?)\]\s*/);if(dm){done=/x/i.test(dm[1]);ln=ln.slice(dm[0].length).trim()}
+   if(!ln)return;
+   if(sub){const q=ln.match(/^(.*?)\s+[x×]\s?(\d+(?:[.,]\d+)?)$/);const last=items[items.length-1];last[3].push(q?{t:q[1].trim(),d:done,n:Number(q[2].replace(',','.'))}:{t:ln,d:done})}
+   else items.push([ln,sec,done,[]])});
   if(!items.length){ta.focus();return}
   const list=sel.value;closeSheet();
-  bulkRun(()=>items.forEach((it,i)=>{const p=parseQuick(it[0]);saveTask({id:uid(),t:'task',title:p.title,notes:'',list:list,pri:p.pri,due:p.due,time:p.time||'',amt:p.amt||0,dir:p.dir||'',cur:p.cur||'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now()+i,by:S.me,sec:it[1],tags:p.tags||[]})}));
+  bulkRun(()=>items.forEach((it,i)=>{const p=parseQuick(it[0]);saveTask({id:uid(),t:'task',title:p.title,notes:'',list:list,pri:p.pri,due:p.due,time:p.time||'',amt:p.amt||0,dir:p.dir||'',cur:p.cur||'',done:!!it[2],doneAt:it[2]?Date.now():0,assignee:'',rep:'none',sub:it[3],created:Date.now()+i,by:S.me,sec:it[1],tags:p.tags||[]})}));
   flash(items.length+(items.length===1?' task added':' tasks added'))};
  openSheet(el('div',null,el('h2',{text:'Paste a list'}),fld('Add to list',sel),fld('Tasks (one per line)',ta),
   el('div',{class:'btns sticky'},el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:go},'Add all'))));
  setTimeout(()=>ta.focus(),50)}
+/* ---------- import / export of lists ---------- */
+function fileName(n,ext){return(String(n).replace(/[^\p{L}\d _.-]+/gu,'').trim()||'list')+'.'+ext}
+function listText(l,incl){
+ const ts=allTasks().filter(t=>t.list===l.id&&(incl||!t.done)).sort((a,b)=>(a.created||0)-(b.created||0));
+ const order=[''];ts.forEach(t=>{if(!order.includes(t.sec||''))order.push(t.sec||'')});
+ const out=[];order.forEach(sc=>{const g=ts.filter(t=>(t.sec||'')===sc);if(!g.length)return;if(sc)out.push('','## '+sc);
+  g.forEach(t=>{let x='- '+(t.done?'[x] ':'')+t.title;(t.tags||[]).forEach(g=>x+=' #'+g);
+   if(t.amt>0&&t.dir)x+=' '+(t.dir==='out'?'-':'+')+t.amt+' '+(t.cur||'VND');
+   if(t.due)x+=' '+t.due+(t.time?' '+t.time:'');if(t.pri===3)x+=' !';out.push(x);
+   (t.sub||[]).forEach(u=>out.push('  - '+(u.d?'[x] ':'')+u.t+((u.n!==''&&u.n!=null)?' x'+u.n:'')))})});
+ return out.join('\n').replace(/^\n+/,'')}
+function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=el('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+async function shareOrSave(text,name,type){try{const f=new File([text],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}saveBlob(new Blob([text],{type}),name);flash('Saved '+name)}
+function listJson(l,incl){const ts=allTasks().filter(t=>t.list===l.id&&(incl||!t.done)).map(t=>{const o=Object.assign({},t);delete o._scope;delete o.id;delete o.u;delete o.x;return o});
+ return JSON.stringify({app:'together-list',v:1,list:{name:l.name,icon:l.icon,lp:l.lp},tasks:ts},null,1)}
+function importJson(obj){
+ const ts=(obj&&Array.isArray(obj.tasks)?obj.tasks:[]).filter(t=>t&&typeof t.title==='string');
+ if(!ts.length){flash('That file has no tasks in it');return}
+ const nm=(obj.list&&obj.list.name)||'Imported list',ic=(obj.list&&obj.list.icon)||'📋';
+ const sel=el('select',{'aria-label':'Add to'},el('option',{value:'__new'},'＋ New list: '+ic+' '+nm));
+ [['Shared','shared'],['Private','priv']].forEach(g=>{const ls=LISTS.filter(l=>l.scope===g[1]&&!l.hidden);if(ls.length)sel.append(el('optgroup',{label:g[0]},ls.map(l=>el('option',{value:l.id},l.icon+' '+l.name))))});
+ const sc=el('select',{'aria-label':'Who sees the new list'},el('option',{value:'shared'},'Shared with partner'),el('option',{value:'priv'},'Private to me'));
+ const go=()=>{let lid=sel.value;closeSheet();
+  bulkRun(()=>{if(lid==='__new'){lid='c'+uid();put(sc.value,{id:'l_'+lid,t:'list',lid,name:nm,icon:ic,lp:Number(obj.list&&obj.list.lp)||2,hidden:false,custom:true,scope:sc.value});S.list=lid}
+   ts.forEach((t,i)=>{const o=Object.assign({},t,{id:uid(),t:'task',list:lid,by:S.me,created:Date.now()+i,sub:Array.isArray(t.sub)?t.sub:[],tags:Array.isArray(t.tags)?t.tags:[]});if(scopeOf(lid)!=='shared')o.assignee='';saveTask(o)})});
+  flash(ts.length+' tasks imported')};
+ openSheet(el('div',null,el('h2',{text:'Import '+ts.length+' tasks'}),fld('Add them to',sel),fld('If it is a new list, who sees it',sc),
+  el('div',{class:'btns sticky'},el('button',{class:'btn ghost',onclick:closeSheet},'Cancel'),el('button',{class:'btn',onclick:go},'Import'))))}
+function openTransfer(preId){
+ const vis=LISTS.filter(l=>!l.hidden||l.id===preId);
+ const sel=el('select',{'aria-label':'List to export'},vis.map(l=>el('option',{value:l.id,selected:l.id===(preId||(S.list!=='all'?S.list:'together'))},l.icon+' '+l.name+(l.scope==='priv'?' 🔒':''))));
+ const inc=el('input',{type:'checkbox',id:'incdone'});
+ const pv=el('textarea',{readonly:true,style:'min-height:140px',onfocus:e=>e.target.select(),'aria-label':'Text preview'});
+ const cur=()=>LISTS.find(l=>l.id===sel.value);
+ const paint=()=>{const n=allTasks().filter(t=>t.list===sel.value&&(inc.checked||!t.done)).length;pv.value=n?listText(cur(),inc.checked):'(nothing to export in this list)';pv.dataset.n=n};
+ sel.onchange=paint;inc.onchange=paint;paint();
+ const guard=f=>()=>{if(!Number(pv.dataset.n)){flash('Nothing to export in this list');return}f()};
+ const file=el('input',{type:'file',accept:'.json,.txt,.md,.csv,text/plain,application/json',style:'display:none',onchange:async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;let tx='';try{tx=await f.text()}catch(x){flash('Could not read that file');return}file.value='';
+  let obj=null;try{obj=JSON.parse(tx)}catch(x){}
+  if(obj&&obj.app==='together-list')importJson(obj);else{closeSheet();openBulk(tx)}}});
+ openSheet(el('div',{class:'help'},el('h2',{text:'Import and export lists'}),
+  el('h3',{style:'margin:8px 0',text:'⬇ Export a list'}),
+  fld('List',sel),el('label',{style:'display:flex;gap:8px;align-items:center;margin:4px 0 8px'},inc,'Include completed tasks'),
+  fld('Plain text (you can edit it, or paste it back in later)',pv),
+  el('div',{class:'btns',style:'flex-wrap:wrap'},
+   el('button',{class:'btn',onclick:guard(()=>{try{navigator.clipboard.writeText(pv.value).then(()=>flash('Copied'),()=>{pv.select();flash('Select the text and copy it')})}catch(e){pv.select();flash('Select the text and copy it')}})},'Copy text'),
+   el('button',{class:'btn ghost',onclick:guard(()=>shareOrSave(pv.value,fileName(cur().name,'txt'),'text/plain'))},'Share / save .txt'),
+   el('button',{class:'btn ghost',onclick:guard(()=>shareOrSave(listJson(cur(),inc.checked),fileName(cur().name,'json'),'application/json'))},'Save full copy (.json)')),
+  el('small',{style:'color:var(--mute);display:block;margin-top:6px',text:'The .json copy keeps everything: photos, numbers, checklists and notes. Plain text keeps titles, sections, checklist items, tags, dates, money and priority.'}),
+  el('h3',{style:'margin:18px 0 8px',text:'⬆ Import a list'}),
+  el('div',{class:'btns',style:'flex-wrap:wrap'},el('button',{class:'btn',onclick:()=>file.click()},'Choose a file'),el('button',{class:'btn ghost',onclick:()=>{closeSheet();openBulk()}},'Paste text instead'),file),
+  el('small',{style:'color:var(--mute);display:block;margin-top:6px',text:'Works with a .json copy from Together, or any text file with one task per line.'}),
+  el('div',{class:'btns',style:'margin-top:14px'},el('button',{class:'btn ghost',onclick:closeSheet},'Close'))))}
 function setupLink(personal){const o={u:S.cfg.url.replace(/\s+/g,''),k:S.cfg.key.replace(/\s+/g,''),s:S.cfg.space};if(personal&&S.cfg.pspace)o.p=S.cfg.pspace;
  const b=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
  return location.origin+location.pathname+'#setup='+b}
@@ -850,7 +910,7 @@ function openInfo(){
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
 const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ndrop policy if exists \"household access\" on public.together_items;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);\ngrant usage on schema public to anon;\ngrant select, insert, update, delete on public.together_items to anon;";
-const BUILD='Version 14 · 1 Jan 2027';
+const BUILD='Version 15 · 1 Jan 2027';
 async function refreshApp(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
