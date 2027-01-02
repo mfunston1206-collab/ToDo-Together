@@ -112,6 +112,7 @@ nav button.on{color:var(--acc);font-weight:600}
 .tag.hi{background:color-mix(in srgb,var(--hi) 16%,transparent);color:var(--hi)}
 .tag.lo{background:color-mix(in srgb,var(--lo) 18%,transparent);color:var(--lo)}
 .subp{margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:10px}.subp .sp{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:15px}.subp .sp.d span{text-decoration:line-through;color:var(--mute)}.subp .sp input{width:20px;height:20px;flex:0 0 auto}.subp>input[type=text]{margin-top:6px;width:100%}.tag.bt{border:0;cursor:pointer;font-family:inherit}
+.pimg{display:block;max-width:100%;max-height:220px;border-radius:12px;object-fit:cover}.pimg.big{max-height:70vh;width:100%;object-fit:contain}.tthumb{display:block;margin-top:8px;max-width:100%;max-height:120px;border-radius:10px;object-fit:cover;cursor:zoom-in}.qn{font-size:13px;color:var(--mute);margin-left:auto;font-weight:600}.sub .qin{flex:0 0 64px;width:64px;text-align:center}
 .tag.plain{background:var(--bg);color:var(--mute)}
 .empty{text-align:center;color:var(--mute);padding:36px 10px}
 .sec{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);margin:16px 2px 2px}
@@ -421,7 +422,7 @@ const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}};
 function toggle(t){const prev=clean(t);
  if(t.rep&&t.rep!=='none'&&!t.done){const base=(t.due&&t.due>=today())?t.due:today();
   const nx=t.rep==='daily'?addDays(base,1):t.rep==='weekly'?addDays(base,7):addMonths(base,1);
-  saveTask(Object.assign({},t,{due:nx,doneAt:Date.now(),doneBy:S.me,sub:(t.sub||[]).map(s=>({t:s.t,d:false}))}));buzz();flash('Done ✓ next on '+pd(nx).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}),()=>saveTask(prev));return}
+  saveTask(Object.assign({},t,{due:nx,doneAt:Date.now(),doneBy:S.me,sub:(t.sub||[]).map(s=>({...s,d:false}))}));buzz();flash('Done ✓ next on '+pd(nx).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}),()=>saveTask(prev));return}
  saveTask(Object.assign({},t,{done:!t.done,doneAt:!t.done?Date.now():0,doneBy:!t.done?S.me:''}));buzz();flash(t.done?'Marked not done':'Done ✓',()=>saveTask(prev))}
 function parseQuick(s){let pri=2,due='',time='',amt=0,dir='',cur='',title=s.trim();const tags=[];
  title=title.replace(/(?:^|\s)#(\p{L}[\p{L}\d_-]*)/gu,(m,g)=>{tags.push(g.toLowerCase());return' '}).replace(/\s+/g,' ').trim();
@@ -454,7 +455,7 @@ function repNext(t){const base=(t.due&&t.due>=today())?t.due:today();return t.re
 function bulkDone(){const ts=picks();if(!ts.length)return;const prev=ts.map(clean);const allDone=ts.every(t=>t.done);
  bulkRun(()=>ts.forEach(t=>{
   if(allDone)saveTask(Object.assign({},t,{done:false,doneAt:0,doneBy:''}));
-  else if(!t.done){if(t.rep&&t.rep!=='none')saveTask(Object.assign({},t,{due:repNext(t),doneAt:Date.now(),doneBy:S.me,sub:(t.sub||[]).map(x=>({t:x.t,d:false}))}));
+  else if(!t.done){if(t.rep&&t.rep!=='none')saveTask(Object.assign({},t,{due:repNext(t),doneAt:Date.now(),doneBy:S.me,sub:(t.sub||[]).map(x=>({...x,d:false}))}));
    else saveTask(Object.assign({},t,{done:true,doneAt:Date.now(),doneBy:S.me}))}}));
  buzz();flash(allDone?ts.length+' reopened':ts.length+(ts.length===1?' task':' tasks')+' done ✓',()=>bulkRun(()=>prev.forEach(p=>saveTask(p))),8000)}
 function bulkDelete(){const ts=picks();if(!ts.length)return;
@@ -491,7 +492,7 @@ function bulkCopy(){const ts=picks();if(!ts.length)return;
  const ls=listSelect('Same list (adds “(copy)”)');
  const dup=()=>{const nl=ls.value,ids=[];closeSheet();
   bulkRun(()=>ts.slice().sort((a,b)=>(a.created||0)-(b.created||0)).forEach((t,i)=>{const o=clean(t);o.id=uid();ids.push([o.id,nl?scopeOf(nl):t._scope]);o.t='task';o.title=nl&&nl!==t.list?t.title:t.title+' (copy)';if(nl)o.list=nl;
-   o.done=false;o.doneAt=0;o.doneBy='';o.created=Date.now()+i;o.by=S.me;o.sub=(t.sub||[]).map(x=>({t:x.t,d:false}));if(scopeOf(o.list)!=='shared')o.assignee='';saveTask(o)}));
+   o.done=false;o.doneAt=0;o.doneBy='';o.created=Date.now()+i;o.by=S.me;o.sub=(t.sub||[]).map(x=>({...x,d:false}));if(scopeOf(o.list)!=='shared')o.assignee='';saveTask(o)}));
   flash(ts.length+(ts.length===1?' task':' tasks')+' copied',()=>bulkRun(()=>ids.forEach(x=>removeDoc(x[1],x[0]))),8000)};
  const txt=()=>{const L=ts.slice().sort(cmp).map(t=>(t.done?'☑ ':'☐ ')+t.title+(t.due?' — '+t.due+(t.time?' '+t.time:''):'')+(hasMoney(t)?' — '+(t.dir==='out'?'pay ':'get ')+fmtMoney(t.amt,t.cur):'')).join('\n');
   const ok=()=>{closeSheet();flash('Copied '+ts.length+' to the clipboard')};
@@ -533,15 +534,19 @@ function card(t,showList){
     (t._scope==='shared'&&t.assignee)&&el('span',{class:'tag plain',text:'👤 '+nameOf(t.assignee)}),
     (t.rep&&t.rep!=='none')&&el('span',{class:'tag plain',text:'🔁 '+t.rep}),
     (t.sub&&t.sub.length>0)&&el('button',{type:'button',class:'tag plain bt','aria-expanded':String(!!S.col['x:'+t.id]),onclick:e=>{e.stopPropagation();if(S.selMode)return;S.col['x:'+t.id]=!S.col['x:'+t.id];save();render()}},(S.col['x:'+t.id]?'▾ ':'▸ ')+'☑ '+sd+'/'+t.sub.length),
+    (t.num!==''&&t.num!=null)&&el('span',{class:'tag plain',text:'🔢 '+t.num+(t.nl?' '+t.nl:'')}),
     (t.tags||[]).map(g=>el('span',{class:'tag plain',text:'#'+g})),
     (t.done&&t.doneAt)&&el('span',{class:'tag plain',text:'✓ '+doneAgo(t)}),
     t.notes&&el('span',{class:'tag plain',text:'📝'})),
+   t.img&&el('img',{src:t.img,class:'tthumb',alt:'Photo for '+t.title,loading:'lazy',onclick:e=>{e.stopPropagation();if(!S.selMode)showPhoto(t.img)}}),
    (S.col['x:'+t.id]&&!S.selMode)&&subPanel(t)))}
+function shrinkImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=900,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.7))};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
+function showPhoto(src){openSheet(el('div',null,el('img',{src,class:'pimg big',alt:'Photo'}),el('div',{style:'margin-top:10px'},el('button',{type:'button',class:'mini',onclick:closeSheet},'Close'))))}
 function subPanel(t){
  const setSub=sub=>saveTask(Object.assign({},t,{sub}));
  const box=el('div',{class:'subp',onclick:e=>e.stopPropagation(),onpointerdown:e=>e.stopPropagation()});
  (t.sub||[]).forEach((x,i)=>box.append(el('label',{class:'sp'+(x.d?' d':'')},
-  el('input',{type:'checkbox',checked:!!x.d,onchange:e=>{const n=(t.sub||[]).map((y,j)=>j===i?{t:y.t,d:e.target.checked}:y);setSub(n)}}),el('span',{text:x.t}))));
+  el('input',{type:'checkbox',checked:!!x.d,onchange:e=>{const n=(t.sub||[]).map((y,j)=>j===i?{...y,d:e.target.checked}:y);setSub(n)}}),el('span',{text:x.t}),(x.n!==''&&x.n!=null)&&el('b',{class:'qn',text:'×'+x.n}))));
  const inp=el('input',{type:'text',placeholder:'＋ Add an item and press Enter','aria-label':'Add checklist item',onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const v=inp.value.trim();if(!v)return;setSub((t.sub||[]).concat([{t:v,d:false}]))}}});
  box.append(inp);return box}
 function chipsRow(){
@@ -712,7 +717,7 @@ function fld(label,node){return el('div',{class:'fld'},el('label',{text:label}),
 function editTask(t,preset){
  const oldScope=t&&t._scope;
  const d=t?JSON.parse(JSON.stringify(t)):Object.assign({id:uid(),t:'task',title:'',notes:'',list:S.list!=='all'?S.list:'together',pri:2,due:'',time:'',done:false,doneAt:0,assignee:'',rep:'none',sub:[],created:Date.now(),by:S.me,amt:0,dir:'',cur:lastCur,sec:'',tags:[]},preset||{});
- delete d._scope;d.sub=d.sub||[];d.sec=d.sec||'';d.tags=d.tags||[];d.amt=d.amt||0;d.dir=d.dir||'';d.cur=d.cur||lastCur;
+ delete d._scope;d.sub=d.sub||[];d.sec=d.sec||'';d.tags=d.tags||[];d.amt=d.amt||0;d.dir=d.dir||'';d.cur=d.cur||lastCur;d.img=d.img||'';d.num=(d.num===''||d.num==null)?'':d.num;d.nl=d.nl||'';
  const title=el('input',{type:'text',value:d.title,placeholder:'What needs doing?','aria-label':'Title'});
  const mkSel=()=>{const s=el('select',{'aria-label':'List',onchange:e=>{d.list=e.target.value;asg.hidden=scopeOf(d.list)!=='shared';refSec()}});
   [['Shared (you both see these)','shared'],['Private (only you)','priv']].forEach(g=>{const ls=LISTS.filter(l=>l.scope===g[1]&&(!l.hidden||l.id===d.list));
@@ -743,8 +748,15 @@ function editTask(t,preset){
  const subBox=el('div');const paintSub=()=>{subBox.replaceChildren(...d.sub.map((s,i)=>el('div',{class:'sub'},
    el('input',{type:'checkbox',checked:s.d,onchange:e=>{s.d=e.target.checked}}),
    el('input',{type:'text',value:s.t,oninput:e=>{s.t=e.target.value}}),
+   el('input',{type:'text',inputmode:'decimal',value:s.n==null?'':s.n,placeholder:'#','aria-label':'Number for this item',class:'qin',oninput:e=>{const v=e.target.value.trim().replace(',','.');s.n=v===''||isNaN(Number(v))?'':Number(v)}}),
    el('button',{type:'button',class:'mini','aria-label':'Remove step',onclick:()=>{d.sub.splice(i,1);paintSub()}},'✕'))))};paintSub();
  const subIn=el('input',{type:'text',placeholder:'Add an item and press Enter (or paste a whole list)',onpaste:e=>{const tx=(e.clipboardData||window.clipboardData).getData('text');if(/\n/.test(tx.trim())){e.preventDefault();tx.split(/\n+/).map(x=>x.replace(/^[\s\-•*☐□\d.)]+/,'').trim()).filter(Boolean).forEach(x=>d.sub.push({t:x,d:false}));paintSub()}},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const v=subIn.value.trim();if(v){d.sub.push({t:v,d:false});subIn.value='';paintSub()}}}});
+
+ const numIn=el('input',{type:'text',inputmode:'decimal',value:d.num===''?'':String(d.num),placeholder:'Number (e.g. 40)','aria-label':'Number',oninput:e=>{const v=e.target.value.trim().replace(',','.');d.num=v===''||isNaN(Number(v))?'':Number(v)}});
+ const nlIn=el('input',{type:'text',value:d.nl,placeholder:'What is it? (guests, kg…)','aria-label':'Number label',oninput:e=>{d.nl=e.target.value.trim()}});
+ const imgBox=el('div');const file=el('input',{type:'file',accept:'image/*',style:'display:none',onchange:async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{d.img=await shrinkImg(f);paintImg()}catch(x){flash('Could not read that photo')}file.value=''}});
+ const paintImg=()=>{imgBox.replaceChildren(d.img?el('img',{src:d.img,class:'pimg',alt:'Task photo'}):null,
+  el('div',{style:'display:flex;gap:8px;margin-top:'+(d.img?'8':'0')+'px'},el('button',{type:'button',class:'mini',onclick:()=>file.click()},d.img?'📷 Change photo':'📷 Add photo'),d.img&&el('button',{type:'button',class:'mini',onclick:()=>{d.img='';paintImg()}},'✕ Remove photo')),file)};paintImg();
  const save=()=>{const v=title.value.trim();if(!v){title.focus();flash('Give the task a title');return}
   d.title=v;d.sub=d.sub.filter(s=>s.t.trim());const lv=subIn.value.trim();if(lv)d.sub.push({t:lv,d:false});
   d.tags=[...new Set(tagIn.value.split(/[,\s]+/).map(x=>x.replace(/^#/,'').toLowerCase()).filter(Boolean))];if(scopeOf(d.list)!=='shared')d.assignee='';if(!(d.amt>0))d.dir='';if(d.dir)lastCur=d.cur;closeSheet();saveTask(d,oldScope)};
@@ -754,6 +766,8 @@ function editTask(t,preset){
   el('div',{class:'row'},fld('Section (heading in the list)',el('div',null,el('div',{style:'display:flex;gap:6px'},secIn,secBtn),secPick)),fld('Tags',tagIn)),
   fld('Priority',priSeg),
   fld('Price tag (money coming in or going out)',el('div',null,dirSeg,el('div',{style:'height:8px'}),amtRow)),
+  el('div',{class:'row'},fld('Number value',numIn),fld('Label',nlIn)),
+  fld('Photo',imgBox),
   el('div',{class:'row'},fld('Due date',due),fld('Time (optional)',tm)),
   el('div',{class:'fld'},el('button',{type:'button',class:'mini',onclick:()=>setDue(0)},'Today'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(1)},'Tomorrow'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(7)},'Next week'),' ',el('button',{type:'button',class:'mini',onclick:()=>setDue(null)},'No date')),
   asg,fld('Checklist items (tick them off inside the task)',el('div',null,subBox,subIn)),fld('Notes',notes),
@@ -836,7 +850,7 @@ function openInfo(){
   el('p',null,el('b',{text:'Works offline. '}),'Everything is saved on this device first. Use ⚙ Settings to back up or restore your data.'),
   el('div',{class:'btns'},el('button',{class:'btn',onclick:closeSheet},'Got it'))))}
 const SQL="create table if not exists public.together_items (\n  space text not null,\n  id text not null,\n  data jsonb not null default '{}'::jsonb,\n  updated_at bigint not null,\n  deleted boolean not null default false,\n  primary key (space, id)\n);\nalter table public.together_items enable row level security;\ndrop policy if exists \"household access\" on public.together_items;\ncreate policy \"household access\" on public.together_items\n  for all to anon using (true) with check (true);\ngrant usage on schema public to anon;\ngrant select, insert, update, delete on public.together_items to anon;";
-const BUILD='Version 13 · 1 Jan 2027';
+const BUILD='Version 14 · 1 Jan 2027';
 async function refreshApp(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}
 function openSettings(){
  const nm=el('input',{type:'text',value:S.cfg.name||'',placeholder:'Your name (shown to your partner)'});
